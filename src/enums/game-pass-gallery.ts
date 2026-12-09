@@ -6,6 +6,7 @@ export enum GamePassCloudGallery {
     NATIVE_MKB = '8fa264dd-124f-4af3-97e8-596fcdf4b486',
     RECENTLY_ADDED = '44a55037-770f-4bbf-bde5-a9fa27dba1da',
     TOUCH = '9c86f07a-f3e8-45ad-82a0-a1f759597059',
+    CLOUD_MOUSE_AND_KEYBOARD = '3aa7a358-f15b-476b-af7e-134a250c08a0',
 
     ALL_BYOG_V3 = 'e78d9a61-5ef4-43af-b400-edba1250b18e',
     FRESNO_FPD = '32d63c6c-c555-4baf-af74-61a99b64a3b9',

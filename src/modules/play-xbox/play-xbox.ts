@@ -9,6 +9,12 @@ import { BxExposed } from "@utils/bx-exposed";
 import { GhPagesUtils } from "@utils/gh-pages";
 import { GlobalPref } from "@/enums/pref-keys";
 import { SettingsDialog } from "@/modules/ui/dialog/settings-dialog";
+import { getGlobalPref } from "@utils/pref-utils";
+import { NATIVE_FETCH } from "@utils/bx-flags";
+import { NativeMkbMode } from "@/enums/pref-values";
+import { GamePassCloudGallery } from "@/enums/game-pass-gallery";
+import { blockingFetch, blockingSendBeacon, blockList, blockXhr } from "./request-blocking";
+import { siglFetch } from "./catalog-lists";
 
 const ROUTER_TIMEOUT_AFTER_LOAD_MS = 10_000;
 
@@ -98,6 +104,26 @@ function installRecorder() {
     };
 }
 
+function installRequestBlocking() {
+    const blockOf = blockList({ tracking: getGlobalPref(GlobalPref.BLOCK_TRACKING), features: getGlobalPref(GlobalPref.BLOCK_FEATURES) });
+    window.fetch = blockingFetch(window.fetch, blockOf, url => BxLogger.notice('block', 'fetch', url));
+    blockXhr(XMLHttpRequest.prototype, blockOf, url => BxLogger.notice('block', 'xhr', url));
+    navigator.sendBeacon = blockingSendBeacon(navigator.sendBeacon.bind(navigator), blockOf, url => BxLogger.notice('block', 'beacon', url));
+}
+
+async function fetchTouchLayoutIds(): Promise<string[]> {
+    const response = await NATIVE_FETCH(GhPagesUtils.getUrl('touch-layouts/ids.json'));
+    return response.json();
+}
+
+function installCatalogLists(touchLayoutIds: Promise<string[]>) {
+    const forcedNativeMkb = getGlobalPref(GlobalPref.NATIVE_MKB_MODE) === NativeMkbMode.OFF ? [] : getGlobalPref(GlobalPref.NATIVE_MKB_FORCED_GAMES);
+    window.fetch = siglFetch(window.fetch, {
+        [GamePassCloudGallery.TOUCH]: touchLayoutIds,
+        [GamePassCloudGallery.CLOUD_MOUSE_AND_KEYBOARD]: Promise.resolve(forcedNativeMkb),
+    });
+}
+
 async function receiveHandoff(handoff: Handoff) {
     window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
     const result = await importHandoff(handoff, window.localStorage, await LocalDb.getInstance().open());
@@ -119,6 +145,10 @@ export function startPlayXbox() {
     hooks.register('site-version', ['site-version'], readSiteVersion);
     hooks.register('router', ['page-kind'], trackPageKind);
     hooks.register('recorder', ['debug-export'], installRecorder);
+    hooks.register('request-blocking', [GlobalPref.BLOCK_TRACKING, GlobalPref.BLOCK_FEATURES], installRequestBlocking);
+    const touchLayoutIds = fetchTouchLayoutIds();
+    hooks.register('catalog-lists', [GlobalPref.NATIVE_MKB_FORCED_GAMES], () => installCatalogLists(touchLayoutIds));
+    hooks.register('touch-layout-list', [GlobalPref.TOUCH_CONTROLLER_MODE], async () => { await touchLayoutIds; });
     hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
     hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE, GlobalPref.NATIVE_MKB_FORCED_GAMES], GhPagesUtils.fetchLatestCommit);
     SettingsDialog.unavailableReason = pref => hooks.unavailableReason(pref);
