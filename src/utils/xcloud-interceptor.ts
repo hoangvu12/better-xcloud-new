@@ -6,7 +6,8 @@ import { StreamBadges } from "@modules/stream/stream-badges";
 import { TouchController } from "@modules/touch-controller";
 import { NATIVE_FETCH, BX_FLAGS } from "./bx-flags";
 import { STATES } from "./global";
-import { generateMsDeviceInfo, getOsNameFromResolution, patchIceCandidates } from "./network";
+import { patchIceCandidates } from "./network";
+import { generateMsDeviceInfo, getOsNameFromResolution } from "./stream-overrides";
 import { getPreferredServerRegion } from "./region";
 import { BypassServerIps } from "@/enums/bypass-servers";
 import { SERVER_EXTRA_INFO } from "@/enums/server-regions";
@@ -126,7 +127,7 @@ export class XcloudInterceptor {
         // Force stream's resolution
         if (PREF_STREAM_TARGET_RESOLUTION !== 'auto') {
             const osName = getOsNameFromResolution(PREF_STREAM_TARGET_RESOLUTION);
-            headers['x-ms-device-info'] = JSON.stringify(generateMsDeviceInfo(osName));
+            headers['x-ms-device-info'] = JSON.stringify(generateMsDeviceInfo(osName, window.location.host));
             body.settings.osName = osName;
         }
 

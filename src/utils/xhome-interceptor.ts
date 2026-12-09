@@ -2,7 +2,8 @@ import { TouchController } from "@/modules/touch-controller";
 import { BxEvent } from "./bx-event";
 import { SupportedInputType } from "./bx-exposed";
 import { NATIVE_FETCH } from "./bx-flags";
-import { generateMsDeviceInfo, getOsNameFromResolution, patchIceCandidates } from "./network";
+import { patchIceCandidates } from "./network";
+import { generateMsDeviceInfo, getOsNameFromResolution } from "./stream-overrides";
 import { GlobalPref } from "@/enums/pref-keys";
 import { TouchControllerMode } from "@/enums/pref-values";
 import { BxEventBus } from "./bx-event-bus";
@@ -147,7 +148,7 @@ export class XhomeInterceptor {
 
         // Patch resolution
         const osName = getOsNameFromResolution(getGlobalPref(GlobalPref.REMOTE_PLAY_STREAM_RESOLUTION));
-        headers['x-ms-device-info'] = JSON.stringify(generateMsDeviceInfo(osName));
+        headers['x-ms-device-info'] = JSON.stringify(generateMsDeviceInfo(osName, window.location.host));
 
         const opts: Record<string, any> = {
             method: clone.method,

@@ -531,6 +531,7 @@ export class GlobalSettingsStorage extends BaseSettingsStorage<GlobalPref> {
 
         [GlobalPref.REMOTE_PLAY_STREAM_RESOLUTION]: {
             requiredVariants: 'full',
+            label: t('target-resolution'),
             default: StreamResolution.DIM_1080P,
             options: {
                 [StreamResolution.DIM_720P]: '720p',
@@ -541,6 +542,7 @@ export class GlobalSettingsStorage extends BaseSettingsStorage<GlobalPref> {
 
         [GlobalPref.REMOTE_PLAY_PREFER_IPV6]: {
             requiredVariants: 'full',
+            label: t('prefer-ipv6-server'),
             default: false,
         },
 

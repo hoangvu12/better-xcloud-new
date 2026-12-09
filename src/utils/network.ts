@@ -9,9 +9,10 @@ import { BxLogger } from "./bx-logger";
 import { XhomeInterceptor } from "./xhome-interceptor";
 import { XcloudInterceptor } from "./xcloud-interceptor";
 import { GlobalPref } from "@/enums/pref-keys";
-import { BlockFeature, StreamResolution } from "@/enums/pref-values";
+import { BlockFeature } from "@/enums/pref-values";
 import { blockAllNotifications } from "./utils";
 import { getGlobalPref } from "./pref-utils";
+import { updateIceCandidates } from "./stream-overrides";
 
 type RequestType = 'xcloud' | 'xhome';
 
@@ -40,66 +41,6 @@ function clearAllLogs() {
     clearDbLogs('XCloudAppLogs', 'logs');
 }
 
-function updateIceCandidates(candidates: any, options: { preferIpv6Server: boolean, consoleAddrs?: RemotePlayConsoleAddresses }) {
-    const pattern = new RegExp(/a=candidate:(?<foundation>\d+) (?<component>\d+) UDP (?<priority>\d+) (?<ip>[^\s]+) (?<port>\d+) (?<the_rest>.*)/);
-
-    const lst = [];
-    for (let item of candidates) {
-        if (item.candidate == 'a=end-of-candidates') {
-            continue;
-        }
-
-        const match = pattern.exec(item.candidate);
-        if (match && match.groups) {
-            const groups: { [index: string]: string | number } = match.groups;
-            lst.push(groups);
-        }
-    }
-
-    if (options.preferIpv6Server) {
-        lst.sort((a, b) => {
-            const firstIp = a.ip as string;
-            const secondIp = b.ip as string;
-
-            return (!firstIp.includes(':') && secondIp.includes(':')) ? 1 : -1;
-        });
-    }
-
-    const newCandidates = [];
-    let foundation = 1;
-
-    const newCandidate = (candidate: string) => {
-        return {
-            candidate: candidate,
-            messageType: 'iceCandidate',
-            sdpMLineIndex: '0',
-            sdpMid: '0',
-        };
-    };
-
-    lst.forEach(item => {
-        item.foundation = foundation;
-        item.priority = (foundation == 1) ? 2130706431 : 1;
-
-        newCandidates.push(newCandidate(`a=candidate:${item.foundation} 1 UDP ${item.priority} ${item.ip} ${item.port} ${item.the_rest}`));
-        ++foundation;
-    });
-
-    if (options.consoleAddrs) {
-        for (const ip in options.consoleAddrs) {
-            for (const port of options.consoleAddrs[ip]) {
-                newCandidates.push(newCandidate(`a=candidate:${newCandidates.length + 1} 1 UDP 1 ${ip} ${port} typ host`));
-            }
-        }
-    }
-
-    newCandidates.push(newCandidate('a=end-of-candidates'));
-
-    BxLogger.info('ICE Candidates', newCandidates);
-    return newCandidates;
-}
-
-
 export async function patchIceCandidates(request: Request, consoleAddrs?: RemotePlayConsoleAddresses) {
     const response = await NATIVE_FETCH(request);
     const text = await response.clone().text();
@@ -116,6 +57,7 @@ export async function patchIceCandidates(request: Request, consoleAddrs?: Remote
     const obj = JSON.parse(text);
     let exchangeResponse = JSON.parse(obj.exchangeResponse);
     exchangeResponse = updateIceCandidates(exchangeResponse, options)
+    BxLogger.info('ICE Candidates', exchangeResponse);
     obj.exchangeResponse = JSON.stringify(exchangeResponse);
 
     response.json = () => Promise.resolve(obj);
@@ -312,44 +254,3 @@ export function interceptHttpRequests() {
     }
 }
 
-
-export function generateMsDeviceInfo(osName: OsName) {
-    return {
-        appInfo: {
-            env: {
-                clientAppId: window.location.host,
-                clientAppType: 'browser',
-                clientAppVersion: '26.1.97',
-                clientSdkVersion: '10.3.7',
-                httpEnvironment: 'prod',
-                sdkInstallId: '',
-            },
-        },
-        dev: {
-            os: { name: osName, ver: '22631.2715', platform: 'desktop' },
-            hw: { make: 'Microsoft', model: 'unknown', sdktype: 'web' },
-            browser: { browserName: 'chrome', browserVersion: '140.0.3485.54' },
-            displayInfo: {
-                dimensions: { widthInPixels: 4096, heightInPixels: 2160 },
-                pixelDensity: { dpiX: 1, dpiY: 1 },
-            },
-        },
-    };
-}
-
-export function getOsNameFromResolution(resolution: StreamResolution): OsName {
-    let osName: OsName;
-    switch (resolution) {
-        case StreamResolution.DIM_1080P_HQ:
-            osName = 'tizen';
-            break;
-        case StreamResolution.DIM_1080P:
-            osName = 'windows';
-            break;
-        default:
-            osName = 'android';
-            break;
-    }
-
-    return osName;
-}

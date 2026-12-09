@@ -49,7 +49,7 @@ type SettingTabSectionItem = Partial<{
 }>
 
 type SettingTabSection = {
-    group: 'general' | 'server' | 'stream' | 'game-bar' | 'mkb' | 'touch-control' | 'loading-screen' | 'ui' | 'other' | 'advanced' | 'footer'
+    group: 'general' | 'server' | 'stream' | 'remote-play' | 'game-bar' | 'mkb' | 'touch-control' | 'loading-screen' | 'ui' | 'other' | 'advanced' | 'footer'
         | 'audio' | 'video'
         | 'device' | 'controller' | 'mkb' | 'native-mkb'
         | 'stats';
@@ -225,6 +225,14 @@ export class SettingsDialog extends NavigationDialog {
             GlobalPref.AUDIO_MIC_ON_PLAYING,
             GlobalPref.GAME_FORTNITE_FORCE_CONSOLE,
             GlobalPref.STREAM_COMBINE_SOURCES,
+        ],
+    }, {
+        requiredVariants: 'full',
+        group: 'remote-play',
+        label: t('remote-play'),
+        items: [
+            GlobalPref.REMOTE_PLAY_STREAM_RESOLUTION,
+            GlobalPref.REMOTE_PLAY_PREFER_IPV6,
         ],
     }, {
         requiredVariants: 'full',

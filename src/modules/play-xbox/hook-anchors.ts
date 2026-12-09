@@ -4,6 +4,17 @@ export const HOOK_ANCHORS: Record<string, Array<string | RegExp>> = {
     territory: ['Invalid territory specified via cookie', /=`territory`/, 'unsupportedMarkets'],
     'ip-territory': ['`experimentationInfo_user`', '`experimentationInfo_anonymous`', 'version:`2.0`,timestamp:Date.now(),data:JSON.stringify(', '.trafficFilters.territory', /<script id="__SSR_LOADER_DATA__" type="application\/json"[^>]*>\{"json":/, /=`__SSR_LOADER_DATA__`/],
     region: ['/v2/login/user`', 'offeringSettings.allowRegionSelection', /\.isDefault\?\w+\.unshift\(/, /fetcher:async\(\[\w+\]\)=>\w+\(globalThis\.fetch,/, '`https://gears.xboxservices.com/`', 'buildUrl(`Assignments/experimentation`)', '`https://emerald.xboxservices.com/xboxcomfd/`', 'new URL(`experimentation`,this.baseUrl)'],
+    'remote-play': [
+        'path:`remoteplay`',
+        'connectMode:`xhome-connect`,remotePlayServerId:',
+        '/v5/sessions/home/play`',
+        /titleId:``,systemUpdateGroup:``,settings:\{[^}]*osName:[^}]*\},serverId:this\.consoleId/,
+        '"X-MS-Device-Info":',
+        '/configuration`',
+        /serverInfo:\w+\.serverDetails,/,
+        '/ice`',
+        /JSON\.parse\(\w+\.exchangeResponse\)/,
+    ],
     'request-blocking': [
         '`https://browser.events.data.microsoft.com/OneCollector/1.0/`',
         '`https://dc.services.visualstudio.com`',
