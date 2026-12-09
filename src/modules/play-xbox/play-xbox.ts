@@ -30,6 +30,7 @@ import { updateVideoPlayer } from "@/modules/stream/stream-settings-utils";
 import { ScreenshotManager } from "@utils/screenshot-manager";
 import { WebGPUPlayer } from "@/modules/player/webgpu/webgpu-player";
 import { BxEvent } from "@utils/bx-event";
+import { installTouch } from "./touch";
 
 const TIMEOUT_AFTER_LOAD_MS = 10_000;
 const HYDRATION_POLL_MS = 100;
@@ -312,6 +313,7 @@ export function startPlayXbox() {
     const touchLayoutIds = fetchTouchLayoutIds();
     hooks.register('catalog-lists', [GlobalPref.NATIVE_MKB_FORCED_GAMES], () => installCatalogLists(touchLayoutIds));
     hooks.register('touch-layout-list', [GlobalPref.TOUCH_CONTROLLER_MODE], async () => { await touchLayoutIds; });
+    hooks.register('touch', [GlobalPref.TOUCH_CONTROLLER_MODE, GlobalPref.TOUCH_CONTROLLER_AUTO_OFF, GlobalPref.TOUCH_CONTROLLER_DEFAULT_OPACITY, GlobalPref.TOUCH_CONTROLLER_STYLE_STANDARD, GlobalPref.TOUCH_CONTROLLER_STYLE_CUSTOM], () => installTouch(appState));
     hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
     hooks.register('stream-video', STREAM_VIDEO_PREFS, installStreamVideo);
     hooks.register('splash-video', [GlobalPref.UI_SKIP_SPLASH_VIDEO], installSplashSkip);
