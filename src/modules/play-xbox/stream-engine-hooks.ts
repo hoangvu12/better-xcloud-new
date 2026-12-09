@@ -76,7 +76,7 @@ function onEachStreamSession(appState: AppState, name: string, patch: (session: 
 }
 
 function showStreamHud() {
-    new MutationObserver(() => keepStreamHudShown(document)).observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
+    new MutationObserver(() => keepStreamHudShown(document)).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
 }
 
 function reconnectGamepadsAround(change: () => void) {
