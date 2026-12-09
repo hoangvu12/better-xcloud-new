@@ -21,6 +21,7 @@ type WebRtcStream = {
 
 type StreamSession = {
     stream: WebRtcStream | null,
+    audioContext: AudioContext,
     updateInputConfigurationAsync(inputConfiguration: object): Promise<void>,
 };
 

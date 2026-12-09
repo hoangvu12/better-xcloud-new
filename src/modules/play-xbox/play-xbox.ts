@@ -28,7 +28,7 @@ import { sdpRewritePrefs, skipSplashVideo, takeOverStreamVideo } from "@utils/mo
 import { rewriteLocalDescriptions } from "@utils/sdp";
 import { StreamStats } from "@/modules/stream/stream-stats";
 import { StreamStatsCollector } from "@utils/stream-stats-collector";
-import { boostStreamAudio, type BoostedAudio } from "./stream-audio";
+import { boostStreamAudio, gestureTriggers, type BoostedAudio } from "./stream-audio";
 import { watchStreamHud } from "./stream-hud";
 import { getStreamPref } from "@utils/pref-utils";
 import { updateVideoPlayer } from "@/modules/stream/stream-settings-utils";
@@ -300,7 +300,7 @@ function installStreamStats(appState: AppState) {
     });
 }
 
-function installVolumeBooster() {
+function installVolumeBooster(appState: AppState) {
     if (!getGlobalPref(GlobalPref.AUDIO_VOLUME_CONTROL_ENABLED)) {
         return;
     }
@@ -308,8 +308,12 @@ function installVolumeBooster() {
     let boosted: BoostedAudio | null = null;
     BxEventBus.Stream.on('state.playing', ({ $video }) => {
         const volume = getStreamPref(StreamPref.AUDIO_VOLUME);
-        boosted = boostStreamAudio($video!.parentElement!, volume);
-        BxLogger.notice('volume', boosted ? `${volume}%` : 'stream audio not found');
+        const siteAudioContext = appState.get('gameStream')?.session?.audioContext;
+        const resumeTriggers = gestureTriggers(window);
+        siteAudioContext && resumeTriggers.push([siteAudioContext, 'statechange']);
+        boosted = boostStreamAudio($video!.parentElement!, volume, resumeTriggers);
+        BxLogger.notice('volume', boosted ? `${volume}%` : 'stream audio not found', 'audio context', boosted?.audioContext.state, 'site audio context', siteAudioContext?.state ?? 'not found');
+        boosted?.audioContext.addEventListener('statechange', e => BxLogger.notice('volume', 'audio context', (e.target as AudioContext).state));
         STATES.currentStream.audioContext = boosted?.audioContext ?? null;
         STATES.currentStream.audioGainNode = boosted?.gainNode ?? null;
     });
@@ -380,7 +384,7 @@ export function startPlayXbox() {
     hooks.register('splash-video', [GlobalPref.UI_SKIP_SPLASH_VIDEO], installSplashSkip);
     hooks.register('sdp-rewrite', [GlobalPref.STREAM_CODEC_PROFILE, GlobalPref.STREAM_MAX_VIDEO_BITRATE], installSdpRewrite);
     hooks.register('stream-stats', STREAM_STATS_PREFS, () => installStreamStats(appState));
-    hooks.register('volume-booster', [GlobalPref.AUDIO_VOLUME_CONTROL_ENABLED, StreamPref.AUDIO_VOLUME], installVolumeBooster);
+    hooks.register('volume-booster', [GlobalPref.AUDIO_VOLUME_CONTROL_ENABLED, StreamPref.AUDIO_VOLUME], () => installVolumeBooster(appState));
     hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE, GlobalPref.NATIVE_MKB_FORCED_GAMES], GhPagesUtils.fetchLatestCommit);
     SettingsDialog.unavailableReason = pref => hooks.unavailableReason(pref);
 
