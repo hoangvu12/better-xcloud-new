@@ -1,4 +1,6 @@
 import { BxLogger } from "@utils/bx-logger";
+import { LocalDb } from "@utils/local-db/local-db";
+import { importHandoff, readHandoff, type Handoff } from "@utils/settings-handoff";
 import { HookRegistry } from "./hook-registry";
 import { pageKindOf } from "./page-kind";
 
@@ -67,7 +69,21 @@ async function trackPageKind() {
     router.subscribe(onState);
 }
 
+async function receiveHandoff(handoff: Handoff) {
+    window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+    const result = await importHandoff(handoff, window.localStorage, await LocalDb.getInstance().open());
+    BxLogger.notice('handoff', result);
+    if (result === 'imported') {
+        window.location.reload();
+    }
+}
+
 export function startPlayXbox() {
+    const handoff = readHandoff(window.location.href);
+    if (handoff) {
+        receiveHandoff(handoff).catch(e => BxLogger.error('handoff', 'failed', e));
+    }
+
     const hooks = new HookRegistry();
     hooks.register('site-version', ['site-version'], readSiteVersion);
     hooks.register('router', ['page-kind'], trackPageKind);
