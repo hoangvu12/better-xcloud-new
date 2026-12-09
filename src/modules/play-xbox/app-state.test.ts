@@ -247,6 +247,21 @@ describe("AppState", () => {
         expect<unknown>(appState.get('gameStream')).toBe(second);
     });
 
+    test("resolves the dialog system once the site has created it", () => {
+        const appState = new AppState();
+        const dialogs = { openBridges: [], mutations: { closeAll: { execute: async () => {} } } };
+        const created = new Map<string, unknown>();
+        const environment = { ...runtimeEnvironment(), descriptorLoader: { peek: ({ name }: { name: string }) => created.get(name) } };
+        appState.attach({ environment });
+        const seen = recorder<unknown>();
+        appState.subscribe('dialogs', seen.listener);
+
+        created.set('dialog', dialogs);
+        environment.queryClient.setQueryData(['system', 'dialog', 'isAnyDialogOpen'], false);
+
+        expect(seen.seen).toEqual([[dialogs, undefined]]);
+    });
+
     test("resolves the query client and the site's settings store from the runtime environment", () => {
         const appState = new AppState();
         const environment = runtimeEnvironment();

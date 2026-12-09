@@ -165,6 +165,14 @@ body[data-media-type=tv] .bx-badges {
     padding: 0 !important;
     margin: 0 !important;
 }
+
+[role=menubar] button {
+    min-width: auto !important;
+}
+
+[role=menubar] button > :not(svg):not(:has(svg)) {
+    display: none !important;
+}
 `);
     } else {
         css += compressCss(`

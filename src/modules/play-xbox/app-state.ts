@@ -19,7 +19,8 @@ type WebRtcStream = {
     inputChannel: XcloudInputChannel | null,
 };
 
-type StreamSession = {
+type StreamSession = Pick<EventTarget, 'addEventListener' | 'removeEventListener'> & {
+    microphoneState: string,
     stream: WebRtcStream | null,
     updateInputConfigurationAsync(inputConfiguration: object): Promise<void>,
 };
@@ -34,15 +35,29 @@ type GameStream = EventTarget & {
     xboxTitleId: number | undefined,
 };
 
+export type DialogOpenRequest = { key: string, props?: Record<string, unknown> };
+
+type DialogSystem = {
+    openBridges: Array<{ shouldIntercept(request: DialogOpenRequest): boolean | Promise<boolean>, open(request: DialogOpenRequest): void | Promise<void> }>,
+    mutations: { closeAll: { execute(): Promise<unknown> } },
+};
+
+type RouterSystem = {
+    routers: Map<string, { router: { history: { location: { pathname: string } } } }>,
+};
+
 export type RuntimeEnvironment = {
-    systems: { settings: SettingsSystem },
+    systems: { settings: SettingsSystem, router?: RouterSystem },
     queryClient: QueryClient,
+    descriptorLoader?: { peek(descriptor: { name: string }): unknown },
 };
 
 export type AppObjects = {
     router: DataRouter,
     queryClient: QueryClient,
     settings: SettingsSystem,
+    routers: RouterSystem,
+    dialogs: DialogSystem,
     gameStream: GameStream,
     streamSession: StreamSession,
     inputChannel: XcloudInputChannel,
@@ -56,6 +71,7 @@ type Listener<K extends keyof AppObjects> = (value: AppObjects[K] | undefined, p
 
 const GAME_STREAM_INSTANCE = ['system', 'game-stream', 'instance'];
 const XBOX_TITLE_ID_CHANGED = 'xboxTitleIdChanged';
+const DIALOG_SYSTEM = { name: 'dialog' };
 
 function isTitleInfoQueryFor(productId: string, queryKey: unknown[]): boolean {
     if (queryKey.at(-3) !== 'play' || queryKey.at(-2) !== 'titleInfo') {
@@ -82,6 +98,8 @@ function resolve({ router, environment }: Sources): Partial<AppObjects> {
         router,
         queryClient,
         settings: environment?.systems.settings,
+        routers: environment?.systems.router,
+        dialogs: environment?.descriptorLoader?.peek(DIALOG_SYSTEM) as DialogSystem | undefined,
         gameStream,
         streamSession,
         inputChannel: stream?.inputChannel ?? undefined,

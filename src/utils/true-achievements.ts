@@ -144,6 +144,15 @@ export class TrueAchievements {
         } catch (e) {};
     }
 
+    injectLinkAfter($anchor: HTMLElement, xboxTitleId: string, id?: string) {
+        if (SCRIPT_VARIANT !== 'full') {
+            return;
+        }
+
+        this.updateIds(xboxTitleId, id);
+        this.$link.previousElementSibling === $anchor || $anchor.after(this.$link);
+    }
+
     private getStreamXboxTitleId() : number | undefined {
         return STATES.currentStream.xboxTitleId || STATES.currentStream.titleInfo?.details.xboxTitleId;
     }

@@ -30,6 +30,9 @@ import { updateVideoPlayer } from "@/modules/stream/stream-settings-utils";
 import { ScreenshotManager } from "@utils/screenshot-manager";
 import { WebGPUPlayer } from "@/modules/player/webgpu/webgpu-player";
 import { BxEvent } from "@utils/bx-event";
+import { installStreamUi } from "./stream-ui";
+import { installGuide } from "./guide";
+import { skipPostStreamFeedback } from "./feedback-dialog";
 
 const TIMEOUT_AFTER_LOAD_MS = 10_000;
 const HYDRATION_POLL_MS = 100;
@@ -48,7 +51,7 @@ const STREAM_VIDEO_PREFS = [
     StreamPref.VIDEO_MAX_FPS,
     GlobalPref.SCREENSHOT_APPLY_FILTERS,
 ];
-const APP_OBJECTS: Array<keyof AppObjects> = ['router', 'queryClient', 'settings', 'gameStream', 'streamSession', 'inputChannel', 'peerConnection', 'xboxTitleId', 'titleInfo'];
+const APP_OBJECTS: Array<keyof AppObjects> = ['router', 'queryClient', 'settings', 'routers', 'dialogs', 'gameStream', 'streamSession', 'inputChannel', 'peerConnection', 'xboxTitleId', 'titleInfo'];
 
 function rejectAfterLoad(reject: (reason: Error) => void, message: string) {
     window.addEventListener('load', () => {
@@ -148,6 +151,7 @@ function exposeAppState(appState: AppState) {
 
     appState.subscribe('inputChannel', inputChannel => window.BX_EXPOSED.inputChannel = inputChannel);
     appState.subscribe('streamSession', streamSession => window.BX_EXPOSED.streamSession = streamSession);
+    appState.subscribe('dialogs', dialogs => window.BX_EXPOSED.dialogRoutes = dialogs && { closeAll: () => dialogs.mutations.closeAll.execute() });
     appState.subscribe('titleInfo', titleInfo => STATES.currentStream.titleInfo = titleInfo);
     appState.subscribe('xboxTitleId', xboxTitleId => {
         STATES.currentStream.xboxTitleId = xboxTitleId;
@@ -211,6 +215,14 @@ function installRequestBlocking() {
     wrapFetch(window, inner => blockingFetch(inner, blockOf, url => BxLogger.notice('block', 'fetch', url)));
     blockXhr(XMLHttpRequest.prototype, blockOf, url => BxLogger.notice('block', 'xhr', url));
     navigator.sendBeacon = blockingSendBeacon(navigator.sendBeacon.bind(navigator), blockOf, url => BxLogger.notice('block', 'beacon', url));
+}
+
+function installFeedbackSkip(appState: AppState) {
+    if (!getGlobalPref(GlobalPref.UI_DISABLE_FEEDBACK_DIALOG)) {
+        return;
+    }
+
+    appState.subscribe('dialogs', dialogs => dialogs && skipPostStreamFeedback(dialogs, request => BxLogger.notice('feedback-dialog', 'skipped', request.key)));
 }
 
 function installSplashSkip() {
@@ -315,6 +327,9 @@ export function startPlayXbox() {
     hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
     hooks.register('stream-video', STREAM_VIDEO_PREFS, installStreamVideo);
     hooks.register('splash-video', [GlobalPref.UI_SKIP_SPLASH_VIDEO], installSplashSkip);
+    hooks.register('stream-ui', [GlobalPref.UI_SIMPLIFY_STREAM_MENU, GlobalPref.GAME_BAR_POSITION], () => installStreamUi(appState));
+    hooks.register('guide', ['guide'], () => installGuide(appState));
+    hooks.register('feedback-dialog', [GlobalPref.UI_DISABLE_FEEDBACK_DIALOG], () => installFeedbackSkip(appState));
     hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE, GlobalPref.NATIVE_MKB_FORCED_GAMES], GhPagesUtils.fetchLatestCommit);
     SettingsDialog.unavailableReason = pref => hooks.unavailableReason(pref);
 
