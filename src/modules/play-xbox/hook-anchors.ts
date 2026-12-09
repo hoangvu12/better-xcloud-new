@@ -79,4 +79,15 @@ export const HOOK_ANCHORS: Record<string, Array<string | RegExp>> = {
         '.concat(`titleInfo`),getKeyTuple:',
         /getKeyTuple:\(\{id:([\w$]+),idType:([\w$]+)\}\)=>\[\1,\2\]/,
     ],
+    'remote-play': [
+        'path:`remoteplay`',
+        'connectMode:`xhome-connect`,remotePlayServerId:',
+        '/v5/sessions/home/play`',
+        /titleId:``,systemUpdateGroup:``,settings:\{[^}]*osName:[^}]*\},serverId:this\.consoleId/,
+        '"X-MS-Device-Info":',
+        '/configuration`',
+        /serverInfo:\w+\.serverDetails,/,
+        '/ice`',
+        /JSON\.parse\(\w+\.exchangeResponse\)/,
+    ],
 };

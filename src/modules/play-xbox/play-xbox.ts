@@ -5,6 +5,7 @@ import { HookRegistry } from "./hook-registry";
 import { pageKindOf } from "./page-kind";
 import { recordingFetch, type Exchange, type Recording } from "./recorder";
 import { regionFetch } from "./region";
+import { remotePlayFetch } from "./remote-play";
 import { rewriteSsrTerritory, rewriteStoredTerritory, syncTerritory, type TerritorySync } from "./territory";
 import { getGlobalPref, getStreamPref } from "@utils/pref-utils";
 import { STATES } from "@utils/global";
@@ -410,6 +411,13 @@ function installCatalogLists(touchLayoutIds: Promise<string[]>) {
     }));
 }
 
+function installRemotePlay() {
+    wrapFetch(window, inner => remotePlayFetch(inner, () => ({
+        resolution: getGlobalPref(GlobalPref.REMOTE_PLAY_STREAM_RESOLUTION),
+        preferIpv6: getGlobalPref(GlobalPref.REMOTE_PLAY_PREFER_IPV6),
+    }), (endpoint, rewritten) => BxLogger.notice('remote-play', endpoint, rewritten)));
+}
+
 async function receiveHandoff(handoff: Handoff) {
     window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
     const result = await importHandoff(handoff, window.localStorage, await LocalDb.getInstance().open());
@@ -450,6 +458,7 @@ export function startPlayXbox() {
     hooks.register('request-blocking', [GlobalPref.BLOCK_TRACKING, GlobalPref.BLOCK_FEATURES], installRequestBlocking);
     const touchLayoutIds = fetchTouchLayoutIds();
     hooks.register('catalog-lists', [GlobalPref.NATIVE_MKB_FORCED_GAMES], () => installCatalogLists(touchLayoutIds));
+    hooks.register('remote-play', [GlobalPref.REMOTE_PLAY_STREAM_RESOLUTION, GlobalPref.REMOTE_PLAY_PREFER_IPV6], installRemotePlay);
     hooks.register('touch-layout-list', [GlobalPref.TOUCH_CONTROLLER_MODE], async () => { await touchLayoutIds; });
     hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
     hooks.register('stream-video', STREAM_VIDEO_PREFS, installStreamVideo);
