@@ -6,7 +6,8 @@ import { StreamBadges } from "@modules/stream/stream-badges";
 import { TouchController } from "@modules/touch-controller";
 import { NATIVE_FETCH, BX_FLAGS } from "./bx-flags";
 import { STATES } from "./global";
-import { generateMsDeviceInfo, getOsNameFromResolution, patchIceCandidates } from "./network";
+import { patchIceCandidates } from "./network";
+import { generateMsDeviceInfo, getOsNameFromResolution, overrideInputAndAudio } from "./stream-overrides";
 import { getPreferredServerRegion } from "./region";
 import { BypassServerIps } from "@/enums/bypass-servers";
 import { SERVER_EXTRA_INFO } from "@/enums/server-regions";
@@ -126,7 +127,7 @@ export class XcloudInterceptor {
         // Force stream's resolution
         if (PREF_STREAM_TARGET_RESOLUTION !== 'auto') {
             const osName = getOsNameFromResolution(PREF_STREAM_TARGET_RESOLUTION);
-            headers['x-ms-device-info'] = JSON.stringify(generateMsDeviceInfo(osName));
+            headers['x-ms-device-info'] = JSON.stringify(generateMsDeviceInfo(osName, window.location.host));
             body.settings.osName = osName;
         }
 
@@ -184,14 +185,6 @@ export class XcloudInterceptor {
         const obj = JSON.parse(text);
         let overrides = JSON.parse(obj.clientStreamingConfigOverrides || '{}') || {};
 
-        overrides.inputConfiguration = overrides.inputConfiguration || {};
-        overrides.inputConfiguration.enableVibration = true;
-
-        // https://github.com/redphx/better-xcloud/issues/914#issuecomment-4400078173
-        if (getStreamPref(StreamPref.LOCAL_CO_OP_ENABLED)) {
-            overrides.inputConfiguration.useUnreliableInput = false;
-        }
-
         let overrideMkb: boolean | null = null;
 
         if (getGlobalPref(GlobalPref.NATIVE_MKB_MODE) === NativeMkbMode.ON || (STATES.currentStream.titleInfo && BX_FLAGS.ForceNativeMkbTitles?.includes(STATES.currentStream.titleInfo.details.productId))) {
@@ -202,23 +195,15 @@ export class XcloudInterceptor {
             overrideMkb = false;
         }
 
-        if (overrideMkb !== null) {
-            overrides.inputConfiguration = Object.assign(overrides.inputConfiguration, {
-                enableMouseInput: overrideMkb,
-                enableKeyboardInput: overrideMkb,
-            });
-        }
+        overrideInputAndAudio(overrides, {
+            nativeMkb: overrideMkb,
+            touch: isFullVersion() && TouchController.isEnabled(),
+            mic: getGlobalPref(GlobalPref.AUDIO_MIC_ON_PLAYING),
+        });
 
-        // Enable touch controller
-        if (isFullVersion() && TouchController.isEnabled()) {
-            overrides.inputConfiguration.enableTouchInput = true;
-            overrides.inputConfiguration.maxTouchPoints = 10;
-        }
-
-        // Enable mic
-        if (getGlobalPref(GlobalPref.AUDIO_MIC_ON_PLAYING)) {
-            overrides.audioConfiguration = overrides.audioConfiguration || {};
-            overrides.audioConfiguration.enableMicrophone = true;
+        // https://github.com/redphx/better-xcloud/issues/914#issuecomment-4400078173
+        if (getStreamPref(StreamPref.LOCAL_CO_OP_ENABLED)) {
+            overrides.inputConfiguration.useUnreliableInput = false;
         }
 
         obj.clientStreamingConfigOverrides = JSON.stringify(overrides);

@@ -6,13 +6,15 @@ import { pageKindOf } from "./page-kind";
 import { recordingFetch, type Exchange, type Recording } from "./recorder";
 import { regionFetch } from "./region";
 import { rewriteSsrTerritory, rewriteStoredTerritory, syncTerritory, type TerritorySync } from "./territory";
-import { getGlobalPref } from "@utils/pref-utils";
+import { getGlobalPref, getStreamPref } from "@utils/pref-utils";
 import { STATES } from "@utils/global";
 import { BypassServerIps } from "@/enums/bypass-servers";
 import { injectSettingsEntry } from "./settings-entry";
 import { BxExposed } from "@utils/bx-exposed";
 import { GhPagesUtils } from "@utils/gh-pages";
-import { GlobalPref } from "@/enums/pref-keys";
+import { GlobalPref, StreamPref } from "@/enums/pref-keys";
+import { TouchController } from "@modules/touch-controller";
+import { streamRequestFetch, type StreamRequestSettings } from "./stream-requests";
 import { SettingsDialog } from "@/modules/ui/dialog/settings-dialog";
 import { NATIVE_FETCH } from "@utils/bx-flags";
 import { NativeMkbMode } from "@/enums/pref-values";
@@ -184,6 +186,32 @@ function installRegionFetch(bypass: string) {
     }));
 }
 
+function nativeMkbOverride(): boolean | null {
+    const mode = getGlobalPref(GlobalPref.NATIVE_MKB_MODE);
+    if (mode !== NativeMkbMode.DEFAULT) {
+        return mode === NativeMkbMode.ON;
+    }
+
+    const productId = STATES.currentStream.titleInfo?.details.productId;
+    return productId && getGlobalPref(GlobalPref.NATIVE_MKB_FORCED_GAMES).includes(productId) ? true : null;
+}
+
+function streamRequestSettings(): StreamRequestSettings {
+    return {
+        resolution: getGlobalPref(GlobalPref.STREAM_RESOLUTION),
+        locale: getGlobalPref(GlobalPref.STREAM_PREFERRED_LOCALE),
+        preferIpv6: getGlobalPref(GlobalPref.SERVER_PREFER_IPV6),
+        pollGamepadsIntervalMs: getStreamPref(StreamPref.CONTROLLER_POLLING_RATE),
+        nativeMkb: nativeMkbOverride(),
+        touch: TouchController.isEnabled(),
+        mic: getGlobalPref(GlobalPref.AUDIO_MIC_ON_PLAYING),
+    };
+}
+
+function installStreamRequests() {
+    wrapFetch(window, inner => streamRequestFetch(inner, streamRequestSettings, (endpoint, rewritten) => BxLogger.notice('stream-requests', endpoint, rewritten)));
+}
+
 function installRequestBlocking() {
     const blockOf = blockList({ tracking: getGlobalPref(GlobalPref.BLOCK_TRACKING), features: getGlobalPref(GlobalPref.BLOCK_FEATURES) });
     wrapFetch(window, inner => blockingFetch(inner, blockOf, url => BxLogger.notice('block', 'fetch', url)));
@@ -240,6 +268,7 @@ export function startPlayXbox() {
     hooks.register('territory', [GlobalPref.SERVER_BYPASS_RESTRICTION], () => reportTerritory(territory, bypass));
     hooks.register('ip-territory', [GlobalPref.SERVER_BYPASS_RESTRICTION], () => rewriteIpTerritory(bypass));
     hooks.register('region', [GlobalPref.SERVER_REGION, GlobalPref.SERVER_BYPASS_RESTRICTION], () => installRegionFetch(bypass));
+    hooks.register('stream-requests', [GlobalPref.STREAM_RESOLUTION, GlobalPref.STREAM_PREFERRED_LOCALE, GlobalPref.SERVER_PREFER_IPV6, GlobalPref.AUDIO_MIC_ON_PLAYING, GlobalPref.NATIVE_MKB_MODE, StreamPref.CONTROLLER_POLLING_RATE], installStreamRequests);
     hooks.register('request-blocking', [GlobalPref.BLOCK_TRACKING, GlobalPref.BLOCK_FEATURES], installRequestBlocking);
     const touchLayoutIds = fetchTouchLayoutIds();
     hooks.register('catalog-lists', [GlobalPref.NATIVE_MKB_FORCED_GAMES], () => installCatalogLists(touchLayoutIds));
