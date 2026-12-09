@@ -12,7 +12,7 @@ import { BypassServerIps } from "@/enums/bypass-servers";
 import { injectSettingsEntry } from "./settings-entry";
 import { BxExposed } from "@utils/bx-exposed";
 import { GhPagesUtils } from "@utils/gh-pages";
-import { GlobalPref } from "@/enums/pref-keys";
+import { GlobalPref, StreamPref } from "@/enums/pref-keys";
 import { SettingsDialog } from "@/modules/ui/dialog/settings-dialog";
 import { NATIVE_FETCH } from "@utils/bx-flags";
 import { NativeMkbMode } from "@/enums/pref-values";
@@ -23,6 +23,7 @@ import { wrapFetch } from "./fetch-chain";
 import { BxEventBus } from "@utils/bx-event-bus";
 import { AppState, type AppObjects, type DataRouter, type RuntimeEnvironment } from "./app-state";
 import { findRuntimeEnvironment } from "./react-internals";
+import { installMkb } from "./mkb";
 
 const TIMEOUT_AFTER_LOAD_MS = 10_000;
 const HYDRATION_POLL_MS = 100;
@@ -245,6 +246,7 @@ export function startPlayXbox() {
     hooks.register('catalog-lists', [GlobalPref.NATIVE_MKB_FORCED_GAMES], () => installCatalogLists(touchLayoutIds));
     hooks.register('touch-layout-list', [GlobalPref.TOUCH_CONTROLLER_MODE], async () => { await touchLayoutIds; });
     hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
+    hooks.register('mkb', [GlobalPref.MKB_ENABLED, GlobalPref.MKB_HIDE_IDLE_CURSOR, GlobalPref.NATIVE_MKB_MODE, GlobalPref.NATIVE_MKB_FORCED_GAMES, StreamPref.MKB_P1_MAPPING_PRESET_ID, StreamPref.MKB_P1_SLOT, StreamPref.KEYBOARD_SHORTCUTS_IN_GAME_PRESET_ID], () => installMkb(appState));
     hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE, GlobalPref.NATIVE_MKB_FORCED_GAMES], GhPagesUtils.fetchLatestCommit);
     SettingsDialog.unavailableReason = pref => hooks.unavailableReason(pref);
 
