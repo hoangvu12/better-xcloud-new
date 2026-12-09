@@ -156,5 +156,5 @@ export function installStreamUi(appState: AppState) {
         injectHud();
         injectStreamMenu();
         syncSiteUi();
-    }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-hidden'] });
+    }).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ['aria-hidden'] });
 }
