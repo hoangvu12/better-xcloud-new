@@ -33,5 +33,5 @@ export function installGuide(appState: AppState) {
         }
     };
 
-    new MutationObserver(inject).observe(document.documentElement, { childList: true, subtree: true });
+    new MutationObserver(inject).observe(document, { childList: true, subtree: true });
 }
