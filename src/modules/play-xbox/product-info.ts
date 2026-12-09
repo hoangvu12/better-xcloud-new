@@ -1,4 +1,5 @@
 import type { QueryClient } from "./app-state";
+import { DEFAULT_IMAGE_QUALITY } from "./image-quality";
 
 export type ProductInfo = {
     keyArts?: Array<{ imagePurpose: number, uri: string }>,
@@ -10,7 +11,6 @@ export type InputIcon = 'touch' | 'mkb';
 const KeyArt = { Hero: 4, SuperHeroArt: 8, Tile: 9, TitledHeroArt: 10 };
 const GAME_ART_ORDER = [KeyArt.Hero, KeyArt.SuperHeroArt, KeyArt.TitledHeroArt, KeyArt.Tile];
 const GAME_ART_WIDTH = 1920;
-const DEFAULT_IMAGE_QUALITY = 90;
 
 const SupportedInput = { NativeTouch: 2, CustomTouchOverlay: 4, MKB: 8, SimulateMKB: 16, GenericTouch: 32, NativeTouchOrCustomTouchOverlay: 64 };
 const TOUCH_INPUTS = SupportedInput.NativeTouch | SupportedInput.CustomTouchOverlay | SupportedInput.GenericTouch | SupportedInput.NativeTouchOrCustomTouchOverlay;

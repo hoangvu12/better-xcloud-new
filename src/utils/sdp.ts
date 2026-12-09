@@ -5,6 +5,10 @@ export type SdpRewrite = {
     maxVideoBitrateKbps: number | null,
 };
 
+export function changesSdp({ codec, maxVideoBitrateKbps }: SdpRewrite): boolean {
+    return codec !== CodecProfile.DEFAULT || !!maxVideoBitrateKbps;
+}
+
 export function rewriteLocalDescriptions(rtcPrototype: RTCPeerConnection, { codec, maxVideoBitrateKbps }: SdpRewrite) {
     const nativeSetLocalDescription: (description?: RTCLocalSessionDescriptionInit) => Promise<void> = rtcPrototype.setLocalDescription;
     rtcPrototype.setLocalDescription = function(this: RTCPeerConnection, description?: RTCLocalSessionDescriptionInit) {

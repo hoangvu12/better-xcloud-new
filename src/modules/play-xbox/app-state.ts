@@ -1,4 +1,6 @@
 import { productIdOf } from "./page-kind";
+import type { KeepAliveSession, MetadataStream, PlaybackManager, SourceManagedInputSink } from "./stream-engine";
+import type { TouchGameStream } from "./touch-input";
 
 export type DataRouter = {
     state: { location: { pathname: string } },
@@ -19,9 +21,10 @@ type WebRtcStream = {
     inputChannel: XcloudInputChannel | null,
 };
 
-export type StreamSession = Pick<EventTarget, 'addEventListener' | 'removeEventListener'> & {
+export type StreamSession = Pick<EventTarget, 'addEventListener' | 'removeEventListener'> & KeepAliveSession & {
     microphoneState: string,
-    stream: WebRtcStream | null,
+    stream: (WebRtcStream & MetadataStream) | null,
+    sourceManagedInputSink: SourceManagedInputSink | null,
     configuration: { inputConfiguration: { enableMouseInput?: boolean } },
     paused: boolean,
     pause(): void,
@@ -35,9 +38,12 @@ type SettingsSystem = {
     mutations: Record<string, { execute(args: { settingValue: unknown }): Promise<unknown> }>,
 };
 
-type GameStream = EventTarget & {
+export type GameStream = EventTarget & TouchGameStream & {
     session: StreamSession | null | undefined,
     xboxTitleId: number | undefined,
+    playbackManager: PlaybackManager,
+    inputModality: { tryShowGamepadDisconnectModal(force: boolean): void },
+    navigationManager: object | undefined,
 };
 
 export type DialogOpenRequest = { key: string, props?: Record<string, unknown> };

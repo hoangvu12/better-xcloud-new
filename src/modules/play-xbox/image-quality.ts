@@ -1,3 +1,4 @@
+export const DEFAULT_IMAGE_QUALITY = 90;
 const SITE_ORIGIN = 'https://play.xbox.com';
 
 function isProductImage({ host, pathname }: URL): boolean {

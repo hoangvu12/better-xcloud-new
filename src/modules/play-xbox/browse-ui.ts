@@ -4,34 +4,19 @@ import { GlobalPref } from "@/enums/pref-keys";
 import type { AppState } from "./app-state";
 import type { HookRegistry } from "./hook-registry";
 import { wrapFetch } from "./fetch-chain";
-import { isHydrationCommitted } from "./react-internals";
+import { isHydrationCommitted, waitForReactTree } from "./react-internals";
 import { waitTimeFetch } from "./wait-time";
 import { installLoadingScreen } from "./loading-screen";
 import { installGameCards } from "./game-cards";
 import { installSiteStyle } from "./site-style";
-import { installImageQuality } from "./image-quality";
+import { DEFAULT_IMAGE_QUALITY, installImageQuality } from "./image-quality";
 import { nativeMkbGames } from "./stream-input";
 import { nativeMkbPrefs } from "./mkb";
 
-const HYDRATION_POLL_MS = 100;
-const TIMEOUT_AFTER_LOAD_MS = 10_000;
-const DEFAULT_IMAGE_QUALITY = 90;
 
 // React hydrates the whole <html>; nodes added before hydration commits are a hydration mismatch.
-function hydrationCommitted(): Promise<void> {
-    return new Promise((resolve, reject) => {
-        const poll = window.setInterval(() => {
-            if (isHydrationCommitted(document.documentElement)) {
-                window.clearInterval(poll);
-                resolve();
-            }
-        }, HYDRATION_POLL_MS);
-
-        window.addEventListener('load', () => window.setTimeout(() => {
-            window.clearInterval(poll);
-            reject(new Error(`React hydration not committed ${TIMEOUT_AFTER_LOAD_MS} ms after load`));
-        }, TIMEOUT_AFTER_LOAD_MS), { once: true });
-    });
+function hydrationCommitted() {
+    return waitForReactTree(container => isHydrationCommitted(container) || undefined, 'React hydration not committed');
 }
 
 function customInputs(touchLayoutIds: string[]) {

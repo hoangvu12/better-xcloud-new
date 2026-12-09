@@ -17,17 +17,16 @@ import { GlobalPref, StreamPref } from "@/enums/pref-keys";
 import { TouchController } from "@modules/touch-controller";
 import { streamRequestFetch, type StreamRequestSettings } from "./stream-requests";
 import { SettingsDialog } from "@/modules/ui/dialog/settings-dialog";
-import { CodecProfile } from "@/enums/pref-values";
 import { GamePassCloudGallery } from "@/enums/game-pass-gallery";
 import { blockingFetch, blockingSendBeacon, blockList, blockXhr } from "./request-blocking";
 import { siglFetch } from "./catalog-lists";
 import { wrapFetch } from "./fetch-chain";
 import { BxEventBus } from "@utils/bx-event-bus";
-import { AppState, type AppObjects, type DataRouter, type RuntimeEnvironment } from "./app-state";
-import { findRuntimeEnvironment } from "./react-internals";
+import { AppState, type AppObjects, type DataRouter } from "./app-state";
+import { findRuntimeEnvironment, rejectAfterLoad, waitForReactTree } from "./react-internals";
 import { watchStreamVideo } from "./stream-video";
 import { skipSplashVideo, takeOverStreamVideo, sdpRewritePrefs, patchRtcDataChannels } from "@utils/monkey-patches";
-import { rewriteLocalDescriptions } from "@utils/sdp";
+import { changesSdp, rewriteLocalDescriptions } from "@utils/sdp";
 import { StreamStats } from "@/modules/stream/stream-stats";
 import { StreamStatsCollector } from "@utils/stream-stats-collector";
 import { boostStreamAudio, gestureTriggers, type BoostedAudio } from "./stream-audio";
@@ -49,8 +48,6 @@ import { registerStreamEngineHooks } from "./stream-engine-hooks";
 import { installTouch } from "./touch";
 import { nativeMkbGames, nativeMkbOverride } from "./stream-input";
 
-const TIMEOUT_AFTER_LOAD_MS = 10_000;
-const HYDRATION_POLL_MS = 100;
 const SPLASH_VIDEO_PATH = '/assets/XboxSplashScreen-';
 const STREAM_VIDEO_PREFS = [
     StreamPref.VIDEO_PLAYER_TYPE,
@@ -77,12 +74,6 @@ const STREAM_STATS_PREFS = [
     StreamPref.STATS_CONDITIONAL_FORMATTING,
 ];
 const APP_OBJECTS: Array<keyof AppObjects> = ['router', 'queryClient', 'settings', 'routers', 'dialogs', 'gameStream', 'streamSession', 'inputChannel', 'peerConnection', 'xboxTitleId', 'titleInfo'];
-
-function rejectAfterLoad(reject: (reason: Error) => void, message: string) {
-    window.addEventListener('load', () => {
-        window.setTimeout(() => reject(new Error(`${message} ${TIMEOUT_AFTER_LOAD_MS} ms after load`)), TIMEOUT_AFTER_LOAD_MS);
-    }, { once: true });
-}
 
 function domContentLoaded(): Promise<void> {
     if (document.readyState !== 'loading') {
@@ -126,23 +117,6 @@ function captureDataRouter(): Promise<DataRouter> {
     });
 }
 
-function hydratedRuntimeEnvironment(): Promise<RuntimeEnvironment> {
-    return new Promise((resolve, reject) => {
-        const poll = window.setInterval(() => {
-            const environment = findRuntimeEnvironment(document.documentElement);
-            if (environment) {
-                window.clearInterval(poll);
-                resolve(environment);
-            }
-        }, HYDRATION_POLL_MS);
-
-        rejectAfterLoad(error => {
-            window.clearInterval(poll);
-            reject(error);
-        }, 'runtime environment not found in the React tree');
-    });
-}
-
 function trackPageKind(router: DataRouter) {
     let lastPathname: string | null = null;
     const onState = ({ location: { pathname } }: DataRouter['state']) => {
@@ -163,7 +137,7 @@ async function attachRouter(appState: AppState) {
 }
 
 async function attachRuntimeEnvironment(appState: AppState) {
-    appState.attach({ environment: await hydratedRuntimeEnvironment() });
+    appState.attach({ environment: await waitForReactTree(findRuntimeEnvironment, 'runtime environment not found in the React tree') });
 }
 
 function exposeAppState(appState: AppState) {
@@ -317,7 +291,7 @@ function installStreamVideo() {
 function installSdpRewrite() {
     const sdpRewrite = sdpRewritePrefs();
     BxLogger.notice('sdp', 'codec', sdpRewrite.codec, 'max video bitrate', sdpRewrite.maxVideoBitrateKbps ? `${sdpRewrite.maxVideoBitrateKbps} kbps` : 'unlimited');
-    if (sdpRewrite.codec !== CodecProfile.DEFAULT || sdpRewrite.maxVideoBitrateKbps) {
+    if (changesSdp(sdpRewrite)) {
         rewriteLocalDescriptions(RTCPeerConnection.prototype, sdpRewrite);
     }
 }
@@ -342,7 +316,7 @@ function installVolumeBooster(appState: AppState) {
     let boosted: BoostedAudio | null = null;
     BxEventBus.Stream.on('state.playing', ({ $video }) => {
         const volume = getStreamPref(StreamPref.AUDIO_VOLUME);
-        const siteAudioContext = appState.get('gameStream')?.session?.audioContext;
+        const siteAudioContext = appState.get('streamSession')?.audioContext;
         const resumeTriggers = gestureTriggers(window);
         siteAudioContext && resumeTriggers.push([siteAudioContext, 'statechange']);
         boosted = boostStreamAudio($video!.parentElement!, volume, resumeTriggers);

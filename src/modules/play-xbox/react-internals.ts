@@ -1,5 +1,8 @@
 import type { RuntimeEnvironment } from "./app-state";
 
+const TIMEOUT_AFTER_LOAD_MS = 10_000;
+const REACT_TREE_POLL_MS = 100;
+
 type Fiber = {
     memoizedProps?: Record<string, unknown> | null,
     return: Fiber | null,
@@ -44,4 +47,27 @@ export function findRuntimeEnvironment(container: object): RuntimeEnvironment | 
     }
 
     return undefined;
+}
+
+export function rejectAfterLoad(reject: (reason: Error) => void, message: string) {
+    window.addEventListener('load', () => {
+        window.setTimeout(() => reject(new Error(`${message} ${TIMEOUT_AFTER_LOAD_MS} ms after load`)), TIMEOUT_AFTER_LOAD_MS);
+    }, { once: true });
+}
+
+export function waitForReactTree<T>(find: (container: HTMLElement) => T | undefined, notFound: string): Promise<T> {
+    return new Promise((resolve, reject) => {
+        const poll = window.setInterval(() => {
+            const found = find(document.documentElement);
+            if (found !== undefined) {
+                window.clearInterval(poll);
+                resolve(found);
+            }
+        }, REACT_TREE_POLL_MS);
+
+        rejectAfterLoad(error => {
+            window.clearInterval(poll);
+            reject(error);
+        }, notFound);
+    });
 }
