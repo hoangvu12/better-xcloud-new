@@ -18,8 +18,8 @@ describe("productInfoIndex", () => {
     test("finds the catalog's basic product info by product ID in any letter case", () => {
         const product: ProductInfo = { xcloud: { cloudId: 'ALBIONONLINE', supportedInputs: SupportedInput.Controller } };
         const client = queryClient([
-            { queryKey: ['system', 'catalog', 'productInfo', 'detailed', ['9NBLGGH4R315']], data: { ProductTitle: 'Detailed' } },
             { queryKey: ['system', 'catalog', 'productInfo', 'basic', ['9nblggh4r315']], data: product },
+            { queryKey: ['system', 'catalog', 'productInfo', 'detailed', ['9NBLGGH4R315']], data: { ProductTitle: 'Detailed' } },
         ]);
 
         expect(productInfoIndex(client).get('9NBLGGH4R315')).toBe(product);

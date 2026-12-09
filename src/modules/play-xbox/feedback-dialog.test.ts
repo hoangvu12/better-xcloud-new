@@ -4,8 +4,12 @@ import { skipPostStreamFeedback } from "./feedback-dialog";
 
 function dialogSystem() {
     const opened: string[] = [];
+    const gameBarGuide = {
+        shouldIntercept: (request: DialogOpenRequest) => request.key === '/dialog/guide',
+        open: (request: DialogOpenRequest) => { opened.push(`game bar ${request.key}`); },
+    };
     const dialogs = {
-        openBridges: [] as AppObjects['dialogs']['openBridges'],
+        openBridges: [gameBarGuide] as AppObjects['dialogs']['openBridges'],
         mutations: { closeAll: { execute: async () => {} } },
         async open(request: DialogOpenRequest) {
             for (const bridge of dialogs.openBridges) {
@@ -14,7 +18,7 @@ function dialogSystem() {
                 }
             }
 
-            opened.push(`${request.key} ${request.props?.feedbackType}`);
+            opened.push(`${request.key} ${request.props?.feedbackTag}`);
         },
     };
 
@@ -29,10 +33,11 @@ describe("skipPostStreamFeedback", () => {
 
         const postStream = { key: '/dialog/feedback', props: { feedbackType: 'PostStream', feedbackTag: 'PostStream' } };
         await dialogs.open(postStream);
-        await dialogs.open({ key: '/dialog/feedback', props: { feedbackType: 'InStream' } });
+        await dialogs.open({ key: '/dialog/feedback', props: { feedbackType: 'InStream', feedbackTag: 'GuideInStream' } });
+        await dialogs.open({ key: '/dialog/feedback', props: { feedbackType: 'OutOfStream', feedbackTag: 'GuideOutOfStream' } });
         await dialogs.open({ key: '/dialog/guide' });
 
-        expect(opened).toEqual(['/dialog/feedback InStream', '/dialog/guide undefined']);
+        expect(opened).toEqual(['/dialog/feedback GuideInStream', '/dialog/feedback GuideOutOfStream', 'game bar /dialog/guide']);
         expect(skipped).toEqual([postStream]);
     });
 });
