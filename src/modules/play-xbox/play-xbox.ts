@@ -17,7 +17,6 @@ import { GlobalPref, StreamPref } from "@/enums/pref-keys";
 import { TouchController } from "@modules/touch-controller";
 import { streamRequestFetch, type StreamRequestSettings } from "./stream-requests";
 import { SettingsDialog } from "@/modules/ui/dialog/settings-dialog";
-import { NATIVE_FETCH } from "@utils/bx-flags";
 import { CodecProfile, NativeMkbMode } from "@/enums/pref-values";
 import { GamePassCloudGallery } from "@/enums/game-pass-gallery";
 import { blockingFetch, blockingSendBeacon, blockList, blockXhr } from "./request-blocking";
@@ -398,11 +397,6 @@ function installControllerToasts() {
     }
 }
 
-async function fetchTouchLayoutIds(): Promise<string[]> {
-    const response = await NATIVE_FETCH(GhPagesUtils.getUrl('touch-layouts/ids.json'));
-    return response.json();
-}
-
 function installCatalogLists(touchLayoutIds: Promise<string[]>) {
     const forcedNativeMkb = getGlobalPref(GlobalPref.NATIVE_MKB_MODE) === NativeMkbMode.OFF ? [] : getGlobalPref(GlobalPref.NATIVE_MKB_FORCED_GAMES);
     wrapFetch(window, inner => siglFetch(inner, {
@@ -456,7 +450,7 @@ export function startPlayXbox() {
     hooks.register('region', [GlobalPref.SERVER_REGION, GlobalPref.SERVER_BYPASS_RESTRICTION], () => installRegionFetch(bypass));
     hooks.register('stream-requests', [GlobalPref.STREAM_RESOLUTION, GlobalPref.STREAM_PREFERRED_LOCALE, GlobalPref.SERVER_PREFER_IPV6, GlobalPref.AUDIO_MIC_ON_PLAYING, GlobalPref.NATIVE_MKB_MODE, StreamPref.CONTROLLER_POLLING_RATE], installStreamRequests);
     hooks.register('request-blocking', [GlobalPref.BLOCK_TRACKING, GlobalPref.BLOCK_FEATURES], installRequestBlocking);
-    const touchLayoutIds = fetchTouchLayoutIds();
+    const touchLayoutIds = Promise.resolve(GhPagesUtils.getTouchControlCustomList());
     hooks.register('catalog-lists', [GlobalPref.NATIVE_MKB_FORCED_GAMES], () => installCatalogLists(touchLayoutIds));
     hooks.register('remote-play', [GlobalPref.REMOTE_PLAY_STREAM_RESOLUTION, GlobalPref.REMOTE_PLAY_PREFER_IPV6], installRemotePlay);
     hooks.register('touch-layout-list', [GlobalPref.TOUCH_CONTROLLER_MODE], async () => { await touchLayoutIds; });
@@ -471,7 +465,7 @@ export function startPlayXbox() {
     hooks.register('haptics', [StreamPref.CONTROLLER_SETTINGS], installHaptics);
     hooks.register('device-vibration', [StreamPref.DEVICE_VIBRATION_MODE, StreamPref.DEVICE_VIBRATION_INTENSITY], installDeviceVibration);
     hooks.register('controller-toasts', [GlobalPref.UI_CONTROLLER_SHOW_STATUS], installControllerToasts);
-    hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE, GlobalPref.NATIVE_MKB_FORCED_GAMES], GhPagesUtils.fetchLatestCommit);
+    hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE], GhPagesUtils.fetchLatestCommit);
     SettingsDialog.unavailableReason = pref => hooks.unavailableReason(pref);
 
     hooks.attachAll().then(statuses => {

@@ -1,6 +1,9 @@
 import { StorageKey } from "@/enums/pref-keys";
 import { NATIVE_FETCH } from "./bx-flags";
 import { BxEventBus } from "./bx-event-bus";
+import bundledNativeMkb from "@assets/gh-pages/native-mkb/ids.json";
+import bundledTouchLayouts from "@assets/gh-pages/touch-layouts/ids.json";
+import bundledLocalCoOp from "@assets/gh-pages/local-co-op/ids.json";
 
 
 export class GhPagesUtils {
@@ -52,16 +55,14 @@ export class GhPagesUtils {
 
         const info = JSON.parse(window.localStorage.getItem(key) || '{}');
         if (info.$schemaVersion !== supportedSchema) {
-            // Delete storage;
             window.localStorage.removeItem(key);
-            return {};
+            return bundledNativeMkb.data;
         }
 
         return info.data;
     }
 
-    static getTouchControlCustomList() {
-        // TODO: use Set()
+    static getTouchControlCustomList(): string[] {
         const key = StorageKey.LIST_CUSTOM_TOUCH_LAYOUTS;
 
         NATIVE_FETCH(GhPagesUtils.getUrl('touch-layouts/ids.json'))
@@ -72,8 +73,8 @@ export class GhPagesUtils {
                 }
             });
 
-        const customList = JSON.parse(window.localStorage.getItem(key) || '[]');
-        return customList;
+        const stored = window.localStorage.getItem(key);
+        return stored ? JSON.parse(stored) : bundledTouchLayouts;
     }
 
     static getLocalCoOpList(): Set<string> {
@@ -95,9 +96,8 @@ export class GhPagesUtils {
 
         const info = JSON.parse(window.localStorage.getItem(key) || '{}');
         if (info.$schemaVersion !== supportedSchema) {
-            // Delete storage;
             window.localStorage.removeItem(key);
-            return new Set();
+            return new Set(Object.keys(bundledLocalCoOp.data));
         }
 
         return new Set(Object.keys(info.data || {}));
