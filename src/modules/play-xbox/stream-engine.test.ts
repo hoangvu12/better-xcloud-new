@@ -4,6 +4,7 @@ import {
     disableTouchInputMessages,
     ignoreBlurPause,
     keepAliveWhenIdle,
+    reconnectGamepadsAround,
     redirectHomeAfterStream,
     setLocalCoOp,
     type FrameMetadata,
@@ -289,5 +290,46 @@ describe("setLocalCoOp", () => {
         connectTwoPads(sink);
         sink.onGamepadInput('physical', 1, [mapping(0), mapping(1, { A: 1 })], true);
         expect(sink.received).toEqual([['changed', 0, true], ['input', [{ index: 0, A: 1 }]]]);
+    });
+});
+
+describe("reconnectGamepadsAround", () => {
+    function pad(index: number, id: string, connected = true) {
+        return { index, id, connected, mapping: 'standard', axes: [], buttons: [], timestamp: 0 } as unknown as Gamepad;
+    }
+
+    function pageWith(gamepads: (Gamepad | null)[]) {
+        const page = Object.assign(new EventTarget(), { navigator: { getGamepads: () => gamepads } });
+        const seen: unknown[] = [];
+        const listen = (type: string) => page.addEventListener(type, e => {
+            const { gamepad } = e as Event & { gamepad: Gamepad & { _noToast?: boolean } };
+            seen.push([type, gamepad.index, gamepad.id, gamepad.connected, gamepad.mapping, gamepad._noToast === true]);
+        });
+        listen('gamepaddisconnected');
+        listen('gamepadconnected');
+        return { page, seen };
+    }
+
+    test("reconnects remapped controllers around the change without controller toasts", () => {
+        const remapped = pad(0, 'Xbox Controller');
+        const { page, seen } = pageWith([remapped, null, pad(2, 'Better xCloud Virtual Controller'), pad(3, 'Old Pad', false)]);
+
+        reconnectGamepadsAround(page, () => seen.push('change'));
+
+        expect(seen).toEqual([
+            ['gamepaddisconnected', 0, 'Xbox Controller', true, 'standard', true],
+            'change',
+            ['gamepadconnected', 0, 'Xbox Controller', true, 'standard', true],
+        ]);
+    });
+
+    test("a later real reconnect of the same controller still toasts", () => {
+        const native = pad(0, 'Xbox Controller');
+        const { page, seen } = pageWith([native]);
+
+        reconnectGamepadsAround(page, () => {});
+        page.dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: native }));
+
+        expect(seen.at(-1)).toEqual(['gamepadconnected', 0, 'Xbox Controller', true, 'standard', false]);
     });
 });

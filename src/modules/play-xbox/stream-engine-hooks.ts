@@ -13,6 +13,7 @@ import {
     ignoreBlurPause,
     keepStreamHudShown,
     keepAliveWhenIdle,
+    reconnectGamepadsAround,
     redirectHomeAfterStream,
     setLocalCoOp,
     suppressGamepadDisconnectedScreen,
@@ -33,8 +34,6 @@ type EngineGameStream = {
     navigationManager: object | undefined,
     session: EngineSession | null | undefined,
 };
-
-const VIRTUAL_GAMEPAD_ID = 'Better xCloud';
 
 function isRemotePlayStream() {
     return pageKindOf(window.location.pathname) === 'remote-play-stream';
@@ -80,13 +79,6 @@ function showStreamHud() {
     new MutationObserver(() => keepStreamHudShown(document)).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
 }
 
-function reconnectGamepadsAround(change: () => void) {
-    const gamepads = window.navigator.getGamepads().filter((gamepad): gamepad is Gamepad => !!gamepad?.connected && !gamepad.id.includes(VIRTUAL_GAMEPAD_ID));
-    gamepads.forEach(gamepad => window.dispatchEvent(new GamepadEvent('gamepaddisconnected', { gamepad })));
-    change();
-    gamepads.forEach(gamepad => window.dispatchEvent(new GamepadEvent('gamepadconnected', { gamepad })));
-}
-
 function installLocalCoOp(appState: AppState, fail: ReportHookFailure) {
     const toggle = (enabled: boolean) => {
         const sink = currentSession(appState)?.sourceManagedInputSink;
@@ -95,7 +87,7 @@ function installLocalCoOp(appState: AppState, fail: ReportHookFailure) {
             return false;
         }
 
-        reconnectGamepadsAround(() => setLocalCoOp(sink, enabled));
+        reconnectGamepadsAround(window, () => setLocalCoOp(sink, enabled));
         BxLogger.notice('local-co-op', enabled ? 'enabled' : 'disabled');
         return true;
     };

@@ -121,7 +121,7 @@ describe("showTouchLayout", () => {
 
 describe("seedDefaultOpacity", () => {
     test("sets the default opacity for the game and the system layout when nothing is stored", () => {
-        const seeded = JSON.parse(seedDefaultOpacity(null, '123', 0.5));
+        const seeded = JSON.parse(seedDefaultOpacity(null, '123', 0.5, null));
         expect(seeded.version).toBe(2);
         expect(seeded.system.style.opacityMultiplier).toBe(0.5);
         expect(seeded.scopedSettings['123'].style.opacityMultiplier).toBe(0.5);
@@ -135,11 +135,24 @@ describe("seedDefaultOpacity", () => {
             scopedSettings: { '123': { gyro: { enabled: false }, style: { opacityMultiplier: 0.3 } }, '456': { gyro: { enabled: false } } },
         });
 
-        const seeded = JSON.parse(seedDefaultOpacity(stored, '456', 0.5));
+        const seeded = JSON.parse(seedDefaultOpacity(stored, '456', 0.5, 0.7));
 
         expect(seeded.touchHapticsEnabled).toBe(false);
         expect(seeded.system.style.opacityMultiplier).toBe(0.8);
-        expect(seeded.scopedSettings['123'].style.opacityMultiplier).toBe(0.3);
+        expect(seeded.scopedSettings['123']).toEqual({ gyro: { enabled: false }, style: { opacityMultiplier: 0.3 } });
         expect(seeded.scopedSettings['456']).toEqual({ gyro: { enabled: false }, style: { opacityMultiplier: 0.5 } });
+    });
+
+    test("a changed default replaces the previous default in every game the player did not adjust", () => {
+        const firstStream = seedDefaultOpacity(null, '123', 0.5, null);
+        const playerAdjusted = JSON.parse(seedDefaultOpacity(firstStream, '456', 0.5, 0.5));
+        playerAdjusted.scopedSettings['456'].style.opacityMultiplier = 0.3;
+
+        const seeded = JSON.parse(seedDefaultOpacity(JSON.stringify(playerAdjusted), '789', 1, 0.5));
+
+        expect(seeded.system.style.opacityMultiplier).toBe(1);
+        expect(seeded.scopedSettings['123'].style.opacityMultiplier).toBe(1);
+        expect(seeded.scopedSettings['456'].style.opacityMultiplier).toBe(0.3);
+        expect(seeded.scopedSettings['789'].style.opacityMultiplier).toBe(1);
     });
 });

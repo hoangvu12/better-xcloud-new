@@ -70,14 +70,16 @@ export async function showTouchLayout(config: TakConfig): Promise<TouchLayout | 
     return layout;
 }
 
-function withOpacity(scope: TakScopeSettings | undefined, opacity: number): TakScopeSettings {
-    return scope?.style?.opacityMultiplier === undefined ? { ...scope, style: { ...scope?.style, opacityMultiplier: opacity } } : scope;
-}
-
-export function seedDefaultOpacity(stored: string | null, xboxTitleId: string, opacity: number): string {
+export function seedDefaultOpacity(stored: string | null, xboxTitleId: string, opacity: number, previousSeed: number | null): string {
     const parsed: TakSettings | null = stored && JSON.parse(stored);
     const settings: TakSettings = parsed?.version ? parsed : { version: 2, scopedSettings: {} };
-    settings.system = withOpacity(settings.system, opacity);
-    settings.scopedSettings = { ...settings.scopedSettings, [xboxTitleId]: withOpacity(settings.scopedSettings?.[xboxTitleId], opacity) };
+    const seed = (scope: TakScopeSettings = {}): TakScopeSettings => {
+        const current = scope.style?.opacityMultiplier;
+        return current === undefined || current === previousSeed ? { ...scope, style: { ...scope.style, opacityMultiplier: opacity } } : scope;
+    };
+
+    settings.system = seed(settings.system);
+    const scopes = { ...settings.scopedSettings, [xboxTitleId]: settings.scopedSettings?.[xboxTitleId] };
+    settings.scopedSettings = Object.fromEntries(Object.entries(scopes).map(([id, scope]) => [id, seed(scope)]));
     return JSON.stringify(settings);
 }

@@ -1,4 +1,4 @@
-import { GlobalPref } from "@/enums/pref-keys";
+import { GlobalPref, StorageKey } from "@/enums/pref-keys";
 import { showTouchLayoutToast, touchStyleFilter, TouchController } from "@/modules/touch-controller";
 import { BxEventBus } from "@utils/bx-event-bus";
 import { BxLogger } from "@utils/bx-logger";
@@ -9,7 +9,7 @@ import type { ReportHookFailure } from "./hook-registry";
 import { seedDefaultOpacity, showTouchLayout, touchTitleInfo, watchCloudConnect, watchTitleDefaultLayout, type TouchGameStream } from "./touch-input";
 
 const TAK_SETTINGS = 'takSettings';
-const FULL_OPACITY = 100;
+const FULL_OPACITY = 1;
 
 let $style: HTMLStyleElement | undefined;
 
@@ -33,9 +33,11 @@ function editTitleInfo(original: XcloudTitleInfo): XcloudTitleInfo {
     const filter = touchStyleFilter(takeOver, getGlobalPref(GlobalPref.TOUCH_CONTROLLER_STYLE_STANDARD), getGlobalPref(GlobalPref.TOUCH_CONTROLLER_STYLE_CUSTOM));
     setTouchStyle(filter ? `#babylon-canvas { filter: ${filter} !important; }` : '');
 
-    const opacity = getGlobalPref(GlobalPref.TOUCH_CONTROLLER_DEFAULT_OPACITY);
-    if (opacity !== FULL_OPACITY) {
-        window.localStorage.setItem(TAK_SETTINGS, seedDefaultOpacity(window.localStorage.getItem(TAK_SETTINGS), String(titleInfo.details.xboxTitleId), opacity / 100));
+    const opacity = getGlobalPref(GlobalPref.TOUCH_CONTROLLER_DEFAULT_OPACITY) / 100;
+    const previousSeed = window.localStorage.getItem(StorageKey.TOUCH_SEEDED_OPACITY);
+    if (opacity !== FULL_OPACITY || previousSeed !== null) {
+        window.localStorage.setItem(TAK_SETTINGS, seedDefaultOpacity(window.localStorage.getItem(TAK_SETTINGS), String(titleInfo.details.xboxTitleId), opacity, previousSeed === null ? null : Number(previousSeed)));
+        window.localStorage.setItem(StorageKey.TOUCH_SEEDED_OPACITY, String(opacity));
     }
 
     BxLogger.notice('touch', takeOver ? 'all-games controller' : 'site controls', titleInfo.titleId, titleInfo.details.xboxTitleId, titleInfo.details.supportedInputTypes, 'tabs', titleInfo.details.supportedTabs?.length ?? 0);
