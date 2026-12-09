@@ -196,6 +196,16 @@ describe("AppState", () => {
         expect(titleInfos.seen).toEqual([[forza, undefined], [undefined, forza], [halo, undefined]]);
     });
 
+    test("resolves the title info of the game on a localized stream page", () => {
+        const appState = new AppState();
+        const environment = runtimeEnvironment();
+        appState.attach({ router: fakeRouter('/en-us/stream/9PDC9X7BKZR3/albion-online'), environment });
+        const albion = { titleId: 'ALBIONONLINE', details: { productId: '9PDC9X7BKZR3', xboxTitleId: 1855519013, supportedInputTypes: ['Controller', 'MKB'] } };
+        environment.queryClient.setQueryData(['user', 'active', 'system', 'service', 'game-stream', 'play', 'titleInfo', ['9PDC9X7BKZR3', 'productId']], albion);
+
+        expect<unknown>(appState.get('titleInfo')).toBe(albion);
+    });
+
     test("a late subscriber hears about an object that is already there, and nothing after it unsubscribes", () => {
         const appState = new AppState();
         const environment = runtimeEnvironment();
