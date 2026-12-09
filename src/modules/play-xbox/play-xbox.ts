@@ -41,6 +41,7 @@ import { ControllerShortcut } from "@/modules/controller-shortcut";
 import { DeviceVibrationManager } from "@/modules/device-vibration-manager";
 import { showGamepadToast } from "@utils/gamepad";
 import { filterGamepads, scaleHaptics } from "./gamepads";
+import { installMkb } from "./mkb";
 
 const TIMEOUT_AFTER_LOAD_MS = 10_000;
 const HYDRATION_POLL_MS = 100;
@@ -465,6 +466,7 @@ export function startPlayXbox() {
     hooks.register('haptics', [StreamPref.CONTROLLER_SETTINGS], installHaptics);
     hooks.register('device-vibration', [StreamPref.DEVICE_VIBRATION_MODE, StreamPref.DEVICE_VIBRATION_INTENSITY], installDeviceVibration);
     hooks.register('controller-toasts', [GlobalPref.UI_CONTROLLER_SHOW_STATUS], installControllerToasts);
+    hooks.register('mkb', [GlobalPref.MKB_ENABLED, GlobalPref.MKB_HIDE_IDLE_CURSOR, GlobalPref.NATIVE_MKB_MODE, GlobalPref.NATIVE_MKB_FORCED_GAMES, StreamPref.MKB_P1_MAPPING_PRESET_ID, StreamPref.MKB_P1_SLOT, StreamPref.KEYBOARD_SHORTCUTS_IN_GAME_PRESET_ID], () => installMkb(appState));
     hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE], GhPagesUtils.fetchLatestCommit);
     SettingsDialog.unavailableReason = pref => hooks.unavailableReason(pref);
 

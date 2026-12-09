@@ -19,8 +19,12 @@ type WebRtcStream = {
     inputChannel: XcloudInputChannel | null,
 };
 
-type StreamSession = {
+export type StreamSession = {
     stream: WebRtcStream | null,
+    configuration: { inputConfiguration: { enableMouseInput?: boolean } },
+    paused: boolean,
+    pause(): void,
+    resume(): void,
     updateInputConfigurationAsync(inputConfiguration: object): Promise<void>,
 };
 
