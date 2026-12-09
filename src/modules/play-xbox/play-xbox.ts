@@ -26,7 +26,7 @@ import { BxEventBus } from "@utils/bx-event-bus";
 import { AppState, type AppObjects, type DataRouter, type RuntimeEnvironment } from "./app-state";
 import { findRuntimeEnvironment } from "./react-internals";
 import { watchStreamVideo } from "./stream-video";
-import { skipSplashVideo, takeOverStreamVideo, sdpRewritePrefs } from "@utils/monkey-patches";
+import { skipSplashVideo, takeOverStreamVideo, sdpRewritePrefs, patchRtcDataChannels } from "@utils/monkey-patches";
 import { rewriteLocalDescriptions } from "@utils/sdp";
 import { StreamStats } from "@/modules/stream/stream-stats";
 import { StreamStatsCollector } from "@utils/stream-stats-collector";
@@ -36,6 +36,11 @@ import { updateVideoPlayer } from "@/modules/stream/stream-settings-utils";
 import { ScreenshotManager } from "@utils/screenshot-manager";
 import { WebGPUPlayer } from "@/modules/player/webgpu/webgpu-player";
 import { BxEvent } from "@utils/bx-event";
+import { StreamSettings } from "@utils/stream-settings";
+import { ControllerShortcut } from "@/modules/controller-shortcut";
+import { DeviceVibrationManager } from "@/modules/device-vibration-manager";
+import { showGamepadToast } from "@utils/gamepad";
+import { filterGamepads, scaleHaptics } from "./gamepads";
 
 const TIMEOUT_AFTER_LOAD_MS = 10_000;
 const HYDRATION_POLL_MS = 100;
@@ -349,6 +354,49 @@ function installVolumeBooster() {
     });
 }
 
+async function refreshControllerSettings() {
+    await StreamSettings.refreshControllerSettings();
+    BxLogger.notice('controllers', StreamSettings.settings.controllers, 'device vibration', StreamSettings.settings.deviceVibrationIntensity);
+}
+
+function installControllerSettings() {
+    window.BX_STREAM_SETTINGS = StreamSettings.settings;
+    const refresh = () => refreshControllerSettings().catch(e => BxLogger.error('controllers', 'refresh failed', e));
+    window.addEventListener('gamepadconnected', refresh);
+    window.addEventListener('gamepaddisconnected', refresh);
+    BxEventBus.Stream.on('state.playing', refresh);
+    return refreshControllerSettings();
+}
+
+function installGamepadFilter() {
+    navigator.getGamepads = filterGamepads(navigator.getGamepads.bind(navigator), {
+        isPlaying: () => STATES.isPlaying,
+        controllerOf: id => StreamSettings.settings.controllers[id],
+        handleShortcut: ControllerShortcut.handle,
+        resetShortcut: ControllerShortcut.reset,
+        now: () => performance.now(),
+    });
+}
+
+function installHaptics() {
+    scaleHaptics(GamepadHapticActuator.prototype, actuator => {
+        const gamepad = navigator.getGamepads().find(gamepad => gamepad?.vibrationActuator === actuator);
+        return (gamepad && StreamSettings.settings.controllers[gamepad.id]?.customization?.vibrationIntensity) ?? 1;
+    });
+}
+
+function installDeviceVibration() {
+    patchRtcDataChannels();
+    DeviceVibrationManager.getInstance();
+}
+
+function installControllerToasts() {
+    if (getGlobalPref(GlobalPref.UI_CONTROLLER_SHOW_STATUS)) {
+        window.addEventListener('gamepadconnected', e => showGamepadToast(e.gamepad));
+        window.addEventListener('gamepaddisconnected', e => showGamepadToast(e.gamepad));
+    }
+}
+
 async function fetchTouchLayoutIds(): Promise<string[]> {
     const response = await NATIVE_FETCH(GhPagesUtils.getUrl('touch-layouts/ids.json'));
     return response.json();
@@ -409,6 +457,11 @@ export function startPlayXbox() {
     hooks.register('sdp-rewrite', [GlobalPref.STREAM_CODEC_PROFILE, GlobalPref.STREAM_MAX_VIDEO_BITRATE], installSdpRewrite);
     hooks.register('stream-stats', STREAM_STATS_PREFS, () => installStreamStats(appState));
     hooks.register('volume-booster', [GlobalPref.AUDIO_VOLUME_CONTROL_ENABLED, StreamPref.AUDIO_VOLUME], installVolumeBooster);
+    hooks.register('controller-settings', [StreamPref.CONTROLLER_SETTINGS, StreamPref.DEVICE_VIBRATION_MODE, StreamPref.DEVICE_VIBRATION_INTENSITY], installControllerSettings);
+    hooks.register('gamepads', [StreamPref.CONTROLLER_SETTINGS], installGamepadFilter);
+    hooks.register('haptics', [StreamPref.CONTROLLER_SETTINGS], installHaptics);
+    hooks.register('device-vibration', [StreamPref.DEVICE_VIBRATION_MODE, StreamPref.DEVICE_VIBRATION_INTENSITY], installDeviceVibration);
+    hooks.register('controller-toasts', [GlobalPref.UI_CONTROLLER_SHOW_STATUS], installControllerToasts);
     hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE, GlobalPref.NATIVE_MKB_FORCED_GAMES], GhPagesUtils.fetchLatestCommit);
     SettingsDialog.unavailableReason = pref => hooks.unavailableReason(pref);
 

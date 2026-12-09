@@ -83,6 +83,16 @@ export function patchRtcCodecs() {
     }
 }
 
+export function patchRtcDataChannels() {
+    const nativeCreateDataChannel = RTCPeerConnection.prototype.createDataChannel;
+    RTCPeerConnection.prototype.createDataChannel = function(...args: Parameters<RTCPeerConnection['createDataChannel']>) {
+        const dataChannel = nativeCreateDataChannel.apply(this, args);
+
+        BxEventBus.Stream.emit('dataChannelCreated', { dataChannel });
+        return dataChannel;
+    }
+}
+
 export function sdpRewritePrefs(): SdpRewrite {
     const maxVideoBitrateDef = getGlobalPrefDefinition(GlobalPref.STREAM_MAX_VIDEO_BITRATE) as Extract<SettingDefinition, { min: number }>;
     const maxVideoBitrate = getGlobalPref(GlobalPref.STREAM_MAX_VIDEO_BITRATE);
@@ -94,15 +104,6 @@ export function sdpRewritePrefs(): SdpRewrite {
 }
 
 export function patchRtcPeerConnection() {
-    const nativeCreateDataChannel = RTCPeerConnection.prototype.createDataChannel;
-    RTCPeerConnection.prototype.createDataChannel = function() {
-        // @ts-ignore
-        const dataChannel = nativeCreateDataChannel.apply(this, arguments);
-
-        BxEventBus.Stream.emit('dataChannelCreated', { dataChannel });
-        return dataChannel;
-    }
-
     const sdpRewrite = sdpRewritePrefs();
     if (sdpRewrite.codec !== CodecProfile.DEFAULT || sdpRewrite.maxVideoBitrateKbps) {
         rewriteLocalDescriptions(RTCPeerConnection.prototype, sdpRewrite);
