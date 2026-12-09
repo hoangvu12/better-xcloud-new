@@ -26,6 +26,7 @@ export type StreamSession = Pick<EventTarget, 'addEventListener' | 'removeEventL
     paused: boolean,
     pause(): void,
     resume(): void,
+    audioContext: AudioContext,
     updateInputConfigurationAsync(inputConfiguration: object): Promise<void>,
 };
 
