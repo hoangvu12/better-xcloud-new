@@ -39,3 +39,42 @@ export function syncTerritory(jar: { cookie: string }, local: Storage, session: 
     session.setItem(RELOADED_FOR, wanted);
     return 'reload';
 }
+
+export function withIpTerritory(json: string, territory: string): string {
+    return JSON.stringify(JSON.parse(json, (key, value) => key === 'trafficFilters' ? { ...value, territory } : value));
+}
+
+export function rewriteStoredTerritory(local: Storage, territory: string) {
+    const keys = Array.from({ length: local.length }, (_, index) => local.key(index)!);
+    for (const key of keys.filter(key => key.endsWith('experimentationInfo_user') || key.endsWith('experimentationInfo_anonymous'))) {
+        const stored = JSON.parse(local.getItem(key)!);
+        local.setItem(key, JSON.stringify({ ...stored, data: withIpTerritory(stored.data, territory) }));
+    }
+}
+
+function rewriteCompleteJson(script: HTMLElement, territory: string): boolean {
+    try {
+        script.textContent = withIpTerritory(script.textContent ?? '', territory);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+export function rewriteSsrTerritory(doc: Document, territory: string): Promise<void> {
+    return new Promise((resolve, reject) => {
+        const observer = new MutationObserver(() => {
+            const ssr = doc.getElementById('__SSR_LOADER_DATA__');
+            if (ssr && rewriteCompleteJson(ssr, territory)) {
+                observer.disconnect();
+                resolve();
+            }
+        });
+        observer.observe(doc, { childList: true, subtree: true });
+
+        doc.addEventListener('DOMContentLoaded', () => {
+            observer.disconnect();
+            reject(new Error('__SSR_LOADER_DATA__ not rewritten before DOMContentLoaded'));
+        }, { once: true });
+    });
+}

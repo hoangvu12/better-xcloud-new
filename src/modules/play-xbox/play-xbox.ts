@@ -5,7 +5,7 @@ import { HookRegistry } from "./hook-registry";
 import { pageKindOf } from "./page-kind";
 import { recordingFetch, type Exchange, type Recording } from "./recorder";
 import { regionFetch } from "./region";
-import { syncTerritory, type TerritorySync } from "./territory";
+import { rewriteSsrTerritory, rewriteStoredTerritory, syncTerritory, type TerritorySync } from "./territory";
 import { getGlobalPref } from "@utils/pref-utils";
 import { STATES } from "@utils/global";
 import { BypassServerIps } from "@/enums/bypass-servers";
@@ -111,12 +111,21 @@ function reportTerritory(territory: TerritorySync, bypass: string) {
     BxLogger.notice('territory', bypass === 'off' ? 'bypass off' : bypass.toUpperCase());
 }
 
+function rewriteIpTerritory(bypass: string) {
+    if (bypass === 'off') {
+        return;
+    }
+
+    rewriteStoredTerritory(window.localStorage, bypass.toUpperCase());
+    return rewriteSsrTerritory(document, bypass.toUpperCase());
+}
+
 function installRegionFetch(bypass: string) {
     const bypassIp = BypassServerIps[bypass as keyof typeof BypassServerIps] ?? null;
     const preferredRegion = getGlobalPref(GlobalPref.SERVER_REGION);
     BxLogger.notice('region', 'bypass', bypassIp ?? 'off', 'preferred', preferredRegion);
 
-    window.fetch = regionFetch(window.fetch, { bypassIp, preferredRegion }, regions => {
+    window.fetch = regionFetch(window.fetch, { bypassIp, preferredRegion, ipTerritory: bypassIp && bypass.toUpperCase() }, regions => {
         STATES.serverRegions = regions;
         BxLogger.notice('region', 'servers', Object.keys(regions).join(', '), 'stream region', preferredRegion in regions ? preferredRegion : 'server default');
     });
@@ -153,6 +162,7 @@ export function startPlayXbox() {
     hooks.register('router', ['page-kind'], trackPageKind);
     hooks.register('recorder', ['debug-export'], installRecorder);
     hooks.register('territory', [GlobalPref.SERVER_BYPASS_RESTRICTION], () => reportTerritory(territory, bypass));
+    hooks.register('ip-territory', [GlobalPref.SERVER_BYPASS_RESTRICTION], () => rewriteIpTerritory(bypass));
     hooks.register('region', [GlobalPref.SERVER_REGION, GlobalPref.SERVER_BYPASS_RESTRICTION], () => installRegionFetch(bypass));
     hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
     hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE, GlobalPref.NATIVE_MKB_FORCED_GAMES], GhPagesUtils.fetchLatestCommit);

@@ -1,9 +1,13 @@
 import { SERVER_EXTRA_INFO } from "@/enums/server-regions";
+import { withIpTerritory } from "./territory";
 
 export type RegionSettings = {
     bypassIp: string | null,
     preferredRegion: string,
+    ipTerritory: string | null,
 };
+
+const EXPERIMENTATION_URLS = ['https://gears.xboxservices.com/Assignments/experimentation', 'https://emerald.xboxservices.com/xboxcomfd/experimentation'];
 
 type LoginRegion = Pick<ServerRegion, 'name' | 'baseUri' | 'isDefault'>;
 
@@ -38,6 +42,16 @@ function serverList(regions: LoginRegion[]): Record<string, ServerRegion> {
 export function regionFetch(nativeFetch: typeof fetch, settings: RegionSettings, onServerList: (regions: Record<string, ServerRegion>) => void): typeof fetch {
     return async function (input: RequestInfo | URL, init?: RequestInit) {
         const url = input instanceof Request ? input.url : String(input);
+        if (settings.ipTerritory && EXPERIMENTATION_URLS.includes(url.split('?')[0])) {
+            const response = await nativeFetch(input, init);
+            if (!response.ok) {
+                return response;
+            }
+
+            const body = withIpTerritory(await response.text(), settings.ipTerritory);
+            return new Response(body, { status: response.status, statusText: response.statusText, headers: response.headers });
+        }
+
         if (!isCloudLogin(url)) {
             return nativeFetch(input, init);
         }

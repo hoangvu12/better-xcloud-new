@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { syncTerritory } from "./territory";
+import { rewriteStoredTerritory, syncTerritory, withIpTerritory } from "./territory";
 
 class MemoryStorage implements Storage {
     #items = new Map<string, string>();
@@ -100,5 +100,76 @@ describe("syncTerritory", () => {
         expect(load(tab, 'off')).toBe('ok');
         expect(tab.jar.writes).toEqual([]);
         expect(tab.jar.get('territory')).toBe(cookies.territory);
+    });
+});
+
+const TRAFFIC_FILTERS = { appId: 'PlayXbox', environment: 'prod', locale: 'en-US', market: 'US', platform: 'windows', territory: 'VN' };
+
+function experimentationInfo(impressionGuid: string) {
+    return { deviceId: 'device', flights: ['enable-fresno'], impressionGuid, trafficFilters: TRAFFIC_FILTERS, treatments: { PlayXbox: {} }, assignmentContexts: ['a:1'] };
+}
+
+function stored(info: object) {
+    return JSON.stringify({ version: '2.0', timestamp: 1796808143069, data: JSON.stringify(info) });
+}
+
+function readStored(local: Storage, key: string) {
+    const { version, timestamp, data } = JSON.parse(local.getItem(key)!);
+    return { version, timestamp, info: JSON.parse(data) };
+}
+
+describe("rewriteStoredTerritory", () => {
+    test("makes the stored user and anonymous experimentation info carry the bypass territory as the IP-derived one", () => {
+        const local = new MemoryStorage();
+        local.setItem('a1b2c3-experimentationInfo_user', stored(experimentationInfo('user-guid')));
+        local.setItem('a1b2c3-experimentationInfo_anonymous', stored(experimentationInfo('anonymous-guid')));
+
+        rewriteStoredTerritory(local, 'US');
+
+        expect(readStored(local, 'a1b2c3-experimentationInfo_user')).toEqual({
+            version: '2.0',
+            timestamp: 1796808143069,
+            info: { ...experimentationInfo('user-guid'), trafficFilters: { ...TRAFFIC_FILTERS, territory: 'US' } },
+        });
+        expect(readStored(local, 'a1b2c3-experimentationInfo_anonymous').info.trafficFilters.territory).toBe('US');
+    });
+
+    test("leaves other stored items alone", () => {
+        const local = new MemoryStorage();
+        local.setItem('a1b2c3-experimentationInfo_user', stored(experimentationInfo('user-guid')));
+        local.setItem('a1b2c3-experimentationSnapshot', stored(experimentationInfo('snapshot-guid')));
+
+        rewriteStoredTerritory(local, 'JP');
+
+        expect(local.getItem('a1b2c3-experimentationSnapshot')).toBe(stored(experimentationInfo('snapshot-guid')));
+    });
+});
+
+function dehydrated(queryKey: string[], data: unknown) {
+    return { state: { data, status: 'success' }, queryKey, queryHash: JSON.stringify(queryKey) };
+}
+
+const SSR_LOADER_DATA = JSON.stringify({
+    json: {
+        mutations: [],
+        queries: [
+            dehydrated(['system', 'internationalization', 'territory'], 'VN'),
+            dehydrated(['system', 'cookies', 'cookie', 'territory'], null),
+            dehydrated(['system', 'experimentation', 'experimentationInfo', 'queued', 'anonymous'], experimentationInfo('anonymous-guid')),
+            dehydrated(['system', 'service', 'xboxcom-fd', 'experimentation'], { data: experimentationInfo('anonymous-guid'), summary: { urlPath: '/xboxcomfd/experimentation' } }),
+            dehydrated(['system', 'experimentation', 'ipDerivedTerritory'], 'VN'),
+        ],
+    },
+    meta: { referentialEqualities: { 'queries.2.state.data.trafficFilters': ['queries.3.state.data.data.trafficFilters'] }, v: 1 },
+});
+
+describe("withIpTerritory", () => {
+    test("rewrites the territory of every trafficFilters in the SSR loader data and nothing else", () => {
+        const before = JSON.parse(SSR_LOADER_DATA);
+        const after = JSON.parse(withIpTerritory(SSR_LOADER_DATA, 'BR'));
+
+        before.json.queries[2].state.data.trafficFilters = { ...TRAFFIC_FILTERS, territory: 'BR' };
+        before.json.queries[3].state.data.data.trafficFilters = { ...TRAFFIC_FILTERS, territory: 'BR' };
+        expect(after).toEqual(before);
     });
 });
