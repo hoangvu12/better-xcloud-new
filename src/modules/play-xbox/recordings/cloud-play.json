@@ -1,0 +1,20 @@
+{
+  "site": {
+    "version": "hotfix-1.0.2612.0720",
+    "commit": "eecec0ad508"
+  },
+  "exchanges": [
+    {
+      "endpoint": "cloud-play",
+      "method": "POST",
+      "url": "https://sia.core.gssv-play-prod.xboxlive.com/v5/sessions/cloud/play",
+      "status": 202,
+      "requestHeaders": {
+        "content-type": "application/json; charset=utf-8",
+        "x-ms-device-info": "{\"appInfo\":{\"env\":{\"clientAppId\":\"play.xbox.com\",\"clientAppType\":\"browser\",\"clientSdkVersion\":\"placeholder\",\"httpEnvironment\":\"prod\",\"sdkInstallId\":\"\"}},\"dev\":{\"displayInfo\":{\"dimensions\":{\"heightInPixels\":912,\"widthInPixels\":1707},\"pixelDensity\":{\"dpiX\":1.5,\"dpiY\":1.5}},\"browser\":{\"browserName\":\"chrome\",\"browserVersion\":\"158.0.0.0\"},\"hw\":{\"make\":\"unknown\",\"model\":\"unknown\",\"platformType\":\"desktop\",\"sdkType\":\"web\"},\"os\":{\"name\":\"windows\",\"ver\":\"19.0.0\",\"platform\":\"desktop\"}}}"
+      },
+      "requestBody": "{\"titleId\":\"ALBIONONLINE\",\"systemUpdateGroup\":\"\",\"settings\":{\"nanoVersion\":\"V3;WebrtcTransport.dll\",\"enableTextToSpeech\":false,\"highContrast\":0,\"locale\":\"en-US\",\"useIceConnection\":false,\"timezoneOffsetMinutes\":420,\"sdkType\":\"web\",\"osName\":\"windows\",\"enableOptionalDataCollection\":false},\"serverId\":\"\",\"fallbackRegionNames\":[],\"clientSessionId\":\"<scrubbed>\"}",
+      "responseBody": "{\"sessionPath\":\"v5/sessions/cloud/00000000-0000-0000-0000-000000000000\",\"queueConfig\":\"<scrubbed>\"}"
+    }
+  ]
+}

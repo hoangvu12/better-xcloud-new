@@ -1,0 +1,19 @@
+{
+  "site": {
+    "version": "hotfix-1.0.2612.0720",
+    "commit": "eecec0ad508"
+  },
+  "exchanges": [
+    {
+      "endpoint": "configuration",
+      "method": "GET",
+      "url": "https://sia.core.gssv-play-prod.xboxlive.com/v5/sessions/cloud/00000000-0000-0000-0000-000000000000/configuration",
+      "status": 200,
+      "requestHeaders": {
+        "content-type": "application/json; charset=utf-8"
+      },
+      "requestBody": null,
+      "responseBody": "{\"keepAlivePulseInSeconds\":60,\"timeoutForNoConnectionSeconds\":300,\"serverDetails\":{\"ipAddress\":\"13.104.109.72\",\"port\":1063,\"ipV4Address\":\"13.104.109.72\",\"ipV4Port\":1063,\"ipV6Address\":\"[2603:1040:C04:12::C0A8:29]\",\"ipV6Port\":9002,\"srtp\":{\"key\":\"<scrubbed>\"},\"ipV4List\":[{\"address\":\"13.104.109.72\",\"port\":1063,\"rigPort\":1183,\"routingPreference\":\"AZURE\"}]},\"clientStreamingConfigOverrides\":\"{\\\"inputConfiguration\\\":{\\\"useGamepadEventListenerForInput\\\":false,\\\"useUnreliableInput\\\":true},\\\"nqiConfiguration\\\":{\\\"consecutiveBadIntervalsForTrigger\\\":10,\\\"pingMsBadThreshold\\\":100},\\\"statisticsConfiguration\\\":{\\\"useQosChannel\\\":true},\\\"videoConfiguration\\\":{\\\"preferMainH264Profile\\\":true}}\"}"
+    }
+  ]
+}

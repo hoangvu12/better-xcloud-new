@@ -1,0 +1,19 @@
+{
+  "site": {
+    "version": "hotfix-1.0.2612.0720",
+    "commit": "eecec0ad508"
+  },
+  "exchanges": [
+    {
+      "endpoint": "waittime",
+      "method": "GET",
+      "url": "https://sia.core.gssv-play-prod.xboxlive.com/v1/waittime/ALBIONONLINE",
+      "status": 200,
+      "requestHeaders": {
+        "content-type": "application/json; charset=utf-8"
+      },
+      "requestBody": null,
+      "responseBody": "{\"estimatedProvisioningTimeInSeconds\":10,\"estimatedAllocationTimeInSeconds\":0,\"estimatedTotalWaitTimeInSeconds\":10}"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "site": {
+    "version": "hotfix-1.0.2612.0720",
+    "commit": "eecec0ad508"
+  },
+  "exchanges": [
+    {
+      "endpoint": "ice",
+      "method": "POST",
+      "url": "https://sia.core.gssv-play-prod.xboxlive.com/v5/sessions/cloud/00000000-0000-0000-0000-000000000000/ice",
+      "status": 202,
+      "requestHeaders": {
+        "content-type": "application/json; charset=utf-8"
+      },
+      "requestBody": "{\"candidates\":[\"{\\\"candidate\\\":\\\"candidate:2440555024 1 udp 2113937151 00000000-0000-0000-0000-000000000000.local 53192 typ host generation 0 ufrag fScT network-cost 999\\\",\\\"sdpMid\\\":\\\"0\\\",\\\"sdpMLineIndex\\\":0,\\\"usernameFragment\\\":\\\"fScT\\\"}\",\"{\\\"candidate\\\":\\\"candidate:416011452 1 udp 2113939711 00000000-0000-0000-0000-000000000000.local 53002 typ host generation 0 ufrag fScT network-cost 999\\\",\\\"sdpMid\\\":\\\"0\\\",\\\"sdpMLineIndex\\\":0,\\\"usernameFragment\\\":\\\"fScT\\\"}\",\"{\\\"candidate\\\":\\\"candidate:2440555024 1 udp 2113937151 00000000-0000-0000-0000-000000000000.local 53003 typ host generation 0 ufrag fScT network-cost 999\\\",\\\"sdpMid\\\":\\\"1\\\",\\\"sdpMLineIndex\\\":1,\\\"usernameFragment\\\":\\\"fScT\\\"}\",\"{\\\"candidate\\\":\\\"candidate:416011452 1 udp 2113939711 00000000-0000-0000-0000-000000000000.local 53004 typ host generation 0 ufrag fScT network-cost 999\\\",\\\"sdpMid\\\":\\\"1\\\",\\\"sdpMLineIndex\\\":1,\\\"usernameFragment\\\":\\\"fScT\\\"}\",\"{\\\"candidate\\\":\\\"candidate:2440555024 1 udp 2113937151 00000000-0000-0000-0000-000000000000.local 53005 typ host generation 0 ufrag fScT network-cost 999\\\",\\\"sdpMid\\\":\\\"2\\\",\\\"sdpMLineIndex\\\":2,\\\"usernameFragment\\\":\\\"fScT\\\"}\",\"{\\\"candidate\\\":\\\"candidate:416011452 1 udp 2113939711 00000000-0000-0000-0000-000000000000.local 53006 typ host generation 0 ufrag fScT network-cost 999\\\",\\\"sdpMid\\\":\\\"2\\\",\\\"sdpMLineIndex\\\":2,\\\"usernameFragment\\\":\\\"fScT\\\"}\",\"a=end-of-candidates\"]}",
+      "responseBody": ""
+    },
+    {
+      "endpoint": "ice",
+      "method": "GET",
+      "url": "https://sia.core.gssv-play-prod.xboxlive.com/v5/sessions/cloud/00000000-0000-0000-0000-000000000000/ice",
+      "status": 204,
+      "requestHeaders": {
+        "content-type": "application/json; charset=utf-8"
+      },
+      "requestBody": null,
+      "responseBody": ""
+    },
+    {
+      "endpoint": "ice",
+      "method": "GET",
+      "url": "https://sia.core.gssv-play-prod.xboxlive.com/v5/sessions/cloud/00000000-0000-0000-0000-000000000000/ice",
+      "status": 200,
+      "requestHeaders": {
+        "content-type": "application/json; charset=utf-8"
+      },
+      "requestBody": null,
+      "responseBody": "{\"exchangeResponse\":\"[{\\\"candidate\\\":\\\"a=candidate:1 1 UDP 100 13.104.109.72 1063 typ host \\\",\\\"messageType\\\":\\\"iceCandidate\\\",\\\"sdpMLineIndex\\\":0,\\\"sdpMid\\\":\\\"0\\\"},{\\\"candidate\\\":\\\"a=candidate:2 1 UDP 1 2603:1040:C04:12::C0A8:29 9002 typ host \\\",\\\"messageType\\\":\\\"iceCandidate\\\",\\\"sdpMLineIndex\\\":0,\\\"sdpMid\\\":\\\"0\\\"},{\\\"candidate\\\":\\\"a=end-of-candidates\\\",\\\"messageType\\\":\\\"iceCandidate\\\",\\\"sdpMLineIndex\\\":0,\\\"sdpMid\\\":\\\"0\\\"}]\",\"errorDetails\":null}"
+    }
+  ]
+}
