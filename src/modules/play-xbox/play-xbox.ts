@@ -47,6 +47,7 @@ import { installStreamUi } from "./stream-ui";
 import { installGuide } from "./guide";
 import { skipPostStreamFeedback } from "./feedback-dialog";
 import { registerStreamEngineHooks } from "./stream-engine-hooks";
+import { installTouch } from "./touch";
 
 const TIMEOUT_AFTER_LOAD_MS = 10_000;
 const HYDRATION_POLL_MS = 100;
@@ -475,6 +476,7 @@ export function startPlayXbox() {
     hooks.register('remote-play', [GlobalPref.REMOTE_PLAY_STREAM_RESOLUTION, GlobalPref.REMOTE_PLAY_PREFER_IPV6], installRemotePlay);
     hooks.register('touch-layout-list', [GlobalPref.TOUCH_CONTROLLER_MODE], async () => { await touchLayoutIds; });
     registerBrowseUi(hooks, appState, touchLayoutIds);
+    hooks.register('touch', [GlobalPref.TOUCH_CONTROLLER_MODE, GlobalPref.TOUCH_CONTROLLER_AUTO_OFF, GlobalPref.TOUCH_CONTROLLER_DEFAULT_OPACITY, GlobalPref.TOUCH_CONTROLLER_STYLE_STANDARD, GlobalPref.TOUCH_CONTROLLER_STYLE_CUSTOM], () => installTouch(appState));
     hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
     hooks.register('stream-video', STREAM_VIDEO_PREFS, installStreamVideo);
     hooks.register('splash-video', [GlobalPref.UI_SKIP_SPLASH_VIDEO], installSplashSkip);

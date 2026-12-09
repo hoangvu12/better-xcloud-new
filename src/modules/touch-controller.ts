@@ -14,9 +14,29 @@ const LOG_TAG = 'TouchController';
 
 type TouchControlLayout = {
     name: string,
-    author: string,
+    author?: string,
     content: any,
 };
+
+export function showTouchLayoutToast(layout: TouchControlLayout) {
+    if (layout.author) {
+        Toast.show(t('touch-control-layout-by', { name: `<b>${escapeHtml(layout.author)}</b>` }), layout.name, { html: true });
+    } else {
+        Toast.show(t('touch-control-layout'), layout.name);
+    }
+}
+
+export function touchStyleFilter(standardLayout: boolean, standardStyle: TouchControllerStyleStandard, customStyle: TouchControllerStyleCustom): string {
+    if (standardLayout) {
+        if (standardStyle === TouchControllerStyleStandard.WHITE) {
+            return 'grayscale(1) brightness(2)';
+        }
+
+        return standardStyle === TouchControllerStyleStandard.MUTED ? 'sepia(0.5)' : '';
+    }
+
+    return customStyle === TouchControllerStyleCustom.MUTED ? 'sepia(0.5)' : '';
+}
 
 type TouchControlDefinition = {
     name: string,
@@ -229,18 +249,7 @@ export class TouchController {
             return;
         }
 
-        // Show a toast with layout's name
-        let msg: string;
-        let html = false;
-        if (layout.author) {
-            const author = `<b>${escapeHtml(layout.author)}</b>`;
-            msg = t('touch-control-layout-by', { name: author });
-            html = true;
-        } else {
-            msg = t('touch-control-layout');
-        }
-
-        layoutChanged && Toast.show(msg, layout.name, { html });
+        layoutChanged && showTouchLayoutToast(layout);
 
         window.setTimeout(() => {
             // Show gyroscope control in the "More options" dialog if this layout has gyroscope
@@ -302,18 +311,7 @@ export class TouchController {
                 return;
             }
 
-            // Apply touch controller's style
-            let filter = '';
-            if (TouchController.#enabled) {
-                if (PREF_STYLE_STANDARD === TouchControllerStyleStandard.WHITE) {
-                    filter = 'grayscale(1) brightness(2)';
-                } else if (PREF_STYLE_STANDARD === TouchControllerStyleStandard.MUTED) {
-                    filter = 'sepia(0.5)';
-                }
-            } else if (PREF_STYLE_CUSTOM === TouchControllerStyleCustom.MUTED) {
-                filter = 'sepia(0.5)';
-            }
-
+            const filter = touchStyleFilter(TouchController.#enabled, PREF_STYLE_STANDARD, PREF_STYLE_CUSTOM);
             if (filter) {
                 $style.textContent = `#babylon-canvas { filter: ${filter} !important; }`;
             } else {
