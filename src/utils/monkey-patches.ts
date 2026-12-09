@@ -10,35 +10,44 @@ import { BxEventBus } from "./bx-event-bus";
 import { getGlobalPref, getGlobalPrefDefinition, getStreamPref } from "@/utils/pref-utils";
 import type { StreamPlayerOptions } from "@/types/stream";
 
+export function takeOverStreamVideo($video: HTMLVideoElement) {
+    $video.style.visibility = 'visible';
+
+    const playerOptions = {
+        processing: getStreamPref(StreamPref.VIDEO_PROCESSING),
+        processingMode: getStreamPref(StreamPref.VIDEO_PROCESSING_MODE),
+        sharpness: getStreamPref(StreamPref.VIDEO_SHARPNESS),
+        saturation: getStreamPref(StreamPref.VIDEO_SATURATION),
+        contrast: getStreamPref(StreamPref.VIDEO_CONTRAST),
+        brightness: getStreamPref(StreamPref.VIDEO_BRIGHTNESS),
+    } satisfies StreamPlayerOptions;
+
+    const streamPlayerManager= StreamPlayerManager.getInstance();
+    streamPlayerManager.setVideoElement($video);
+    streamPlayerManager.updateOptions(playerOptions, false);
+    streamPlayerManager.switchPlayerType(getStreamPref(StreamPref.VIDEO_PLAYER_TYPE));
+
+    STATES.currentStream.streamPlayerManager = streamPlayerManager;
+
+    BxEventBus.Stream.emit('state.playing', {
+        $video,
+    })
+}
+
+export function skipSplashVideo($video: HTMLMediaElement): Promise<void> {
+    $video.volume = 0;
+    $video.style.display = 'none';
+    $video.dispatchEvent(new Event('ended'));
+
+    return new Promise<void>(() => {});
+}
+
 export function patchVideoApi() {
     const PREF_SKIP_SPLASH_VIDEO = getGlobalPref(GlobalPref.UI_SKIP_SPLASH_VIDEO);
 
-    // Show video player when it's ready
     const showFunc = function(this: HTMLVideoElement) {
         this.style.visibility = 'visible';
-        if (!this.videoWidth) {
-            return;
-        }
-
-        const playerOptions = {
-            processing: getStreamPref(StreamPref.VIDEO_PROCESSING),
-            processingMode: getStreamPref(StreamPref.VIDEO_PROCESSING_MODE),
-            sharpness: getStreamPref(StreamPref.VIDEO_SHARPNESS),
-            saturation: getStreamPref(StreamPref.VIDEO_SATURATION),
-            contrast: getStreamPref(StreamPref.VIDEO_CONTRAST),
-            brightness: getStreamPref(StreamPref.VIDEO_BRIGHTNESS),
-        } satisfies StreamPlayerOptions;
-
-        const streamPlayerManager= StreamPlayerManager.getInstance();
-        streamPlayerManager.setVideoElement(this);
-        streamPlayerManager.updateOptions(playerOptions, false);
-        streamPlayerManager.switchPlayerType(getStreamPref(StreamPref.VIDEO_PLAYER_TYPE));
-
-        STATES.currentStream.streamPlayerManager = streamPlayerManager;
-
-        BxEventBus.Stream.emit('state.playing', {
-            $video: this,
-        })
+        this.videoWidth && takeOverStreamVideo(this);
     }
 
     const nativePlay = HTMLMediaElement.prototype.play;
@@ -46,11 +55,7 @@ export function patchVideoApi() {
     HTMLMediaElement.prototype.play = function() {
         if (this.className && this.className.startsWith('XboxSplashVideo')) {
             if (PREF_SKIP_SPLASH_VIDEO) {
-                this.volume = 0;
-                this.style.display = 'none';
-                this.dispatchEvent(new Event('ended'));
-
-                return new Promise<void>(() => {});
+                return skipSplashVideo(this);
             }
 
             return nativePlay.apply(this);

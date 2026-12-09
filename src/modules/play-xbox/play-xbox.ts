@@ -12,7 +12,7 @@ import { BypassServerIps } from "@/enums/bypass-servers";
 import { injectSettingsEntry } from "./settings-entry";
 import { BxExposed } from "@utils/bx-exposed";
 import { GhPagesUtils } from "@utils/gh-pages";
-import { GlobalPref } from "@/enums/pref-keys";
+import { GlobalPref, StreamPref } from "@/enums/pref-keys";
 import { SettingsDialog } from "@/modules/ui/dialog/settings-dialog";
 import { NATIVE_FETCH } from "@utils/bx-flags";
 import { NativeMkbMode } from "@/enums/pref-values";
@@ -23,9 +23,31 @@ import { wrapFetch } from "./fetch-chain";
 import { BxEventBus } from "@utils/bx-event-bus";
 import { AppState, type AppObjects, type DataRouter, type RuntimeEnvironment } from "./app-state";
 import { findRuntimeEnvironment } from "./react-internals";
+import { watchStreamVideo } from "./stream-video";
+import { skipSplashVideo, takeOverStreamVideo } from "@utils/monkey-patches";
+import { getStreamPref } from "@utils/pref-utils";
+import { updateVideoPlayer } from "@/modules/stream/stream-settings-utils";
+import { ScreenshotManager } from "@utils/screenshot-manager";
+import { WebGPUPlayer } from "@/modules/player/webgpu/webgpu-player";
+import { BxEvent } from "@utils/bx-event";
 
 const TIMEOUT_AFTER_LOAD_MS = 10_000;
 const HYDRATION_POLL_MS = 100;
+const SPLASH_VIDEO_PATH = '/assets/XboxSplashScreen-';
+const STREAM_VIDEO_PREFS = [
+    StreamPref.VIDEO_PLAYER_TYPE,
+    StreamPref.VIDEO_POWER_PREFERENCE,
+    StreamPref.VIDEO_PROCESSING,
+    StreamPref.VIDEO_PROCESSING_MODE,
+    StreamPref.VIDEO_SHARPNESS,
+    StreamPref.VIDEO_SATURATION,
+    StreamPref.VIDEO_CONTRAST,
+    StreamPref.VIDEO_BRIGHTNESS,
+    StreamPref.VIDEO_RATIO,
+    StreamPref.VIDEO_POSITION,
+    StreamPref.VIDEO_MAX_FPS,
+    GlobalPref.SCREENSHOT_APPLY_FILTERS,
+];
 const APP_OBJECTS: Array<keyof AppObjects> = ['router', 'queryClient', 'settings', 'gameStream', 'streamSession', 'inputChannel', 'peerConnection', 'xboxTitleId', 'titleInfo'];
 
 function rejectAfterLoad(reject: (reason: Error) => void, message: string) {
@@ -191,6 +213,52 @@ function installRequestBlocking() {
     navigator.sendBeacon = blockingSendBeacon(navigator.sendBeacon.bind(navigator), blockOf, url => BxLogger.notice('block', 'beacon', url));
 }
 
+function installSplashSkip() {
+    if (!getGlobalPref(GlobalPref.UI_SKIP_SPLASH_VIDEO)) {
+        return;
+    }
+
+    const nativePlay = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function() {
+        if (!this.src.includes(SPLASH_VIDEO_PATH)) {
+            return nativePlay.apply(this);
+        }
+
+        BxLogger.notice('splash-video', 'skipped', this.src);
+        return skipSplashVideo(this);
+    };
+}
+
+function installStreamVideo() {
+    WebGPUPlayer.prepare();
+
+    BxEventBus.Stream.on('state.playing', ({ $video }) => {
+        STATES.isPlaying = true;
+        ScreenshotManager.getInstance().updateCanvasSize($video!.videoWidth, $video!.videoHeight);
+        updateVideoPlayer();
+    });
+
+    BxEventBus.Stream.on('state.stopped', () => {
+        STATES.currentStream.streamPlayerManager?.destroy();
+        STATES.currentStream.streamPlayerManager = null;
+        STATES.isPlaying = false;
+    });
+
+    window.addEventListener(BxEvent.CAPTURE_SCREENSHOT, () => ScreenshotManager.getInstance().takeScreenshot());
+
+    watchStreamVideo(HTMLMediaElement.prototype, {
+        playing($video) {
+            BxLogger.notice('stream-video', 'playing', `${$video.videoWidth}x${$video.videoHeight}`, 'renderer', getStreamPref(StreamPref.VIDEO_PLAYER_TYPE), $video);
+            STATES.currentStream.titleSlug = STATES.currentStream.titleInfo?.titleId.toLowerCase() ?? 'remote-play';
+            takeOverStreamVideo($video);
+        },
+        stopped() {
+            BxLogger.notice('stream-video', 'stopped');
+            BxEventBus.Stream.emit('state.stopped', {});
+        },
+    });
+}
+
 async function fetchTouchLayoutIds(): Promise<string[]> {
     const response = await NATIVE_FETCH(GhPagesUtils.getUrl('touch-layouts/ids.json'));
     return response.json();
@@ -245,6 +313,8 @@ export function startPlayXbox() {
     hooks.register('catalog-lists', [GlobalPref.NATIVE_MKB_FORCED_GAMES], () => installCatalogLists(touchLayoutIds));
     hooks.register('touch-layout-list', [GlobalPref.TOUCH_CONTROLLER_MODE], async () => { await touchLayoutIds; });
     hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
+    hooks.register('stream-video', STREAM_VIDEO_PREFS, installStreamVideo);
+    hooks.register('splash-video', [GlobalPref.UI_SKIP_SPLASH_VIDEO], installSplashSkip);
     hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE, GlobalPref.NATIVE_MKB_FORCED_GAMES], GhPagesUtils.fetchLatestCommit);
     SettingsDialog.unavailableReason = pref => hooks.unavailableReason(pref);
 

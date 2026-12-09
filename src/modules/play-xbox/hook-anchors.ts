@@ -24,6 +24,17 @@ export const HOOK_ANCHORS: Record<string, Array<string | RegExp>> = {
         '/sigls/v3`',
         'siglDataMapper=(e,t=!1)=>{try{let[n,...a]=e',
     ],
+    'stream-video': [
+        '._rootContainer.id=`game-stream`',
+        '=`media-container`',
+        /\.renderTarget\|\|\(this\.renderTarget=document\.createElement\(`video`\)/,
+        /\.srcObject=this\.videoMediaStream\)/,
+        '.renderTarget&&=(this.renderTarget.srcObject=null,',
+    ],
+    'splash-video': [
+        /`\/assets\/XboxSplashScreen-[\w-]+\.mp4`/,
+        '.getLogger(`XboxSplashVideo`)',
+    ],
     'app-state': [
         /hydrateRoot\)\(document\.documentElement,[^;]{0,200}\{env:/,
         'this.queryClient=new',
