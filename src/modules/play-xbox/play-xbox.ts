@@ -31,7 +31,6 @@ import { rewriteLocalDescriptions } from "@utils/sdp";
 import { StreamStats } from "@/modules/stream/stream-stats";
 import { StreamStatsCollector } from "@utils/stream-stats-collector";
 import { boostStreamAudio, gestureTriggers, type BoostedAudio } from "./stream-audio";
-import { watchStreamHud } from "./stream-hud";
 import { updateVideoPlayer } from "@/modules/stream/stream-settings-utils";
 import { ScreenshotManager } from "@utils/screenshot-manager";
 import { WebGPUPlayer } from "@/modules/player/webgpu/webgpu-player";
@@ -337,16 +336,11 @@ function installStreamStats(appState: AppState) {
     StreamStatsCollector.setupEvents();
     StreamStats.setupEvents();
 
-    let unwatchHud = () => {};
     BxEventBus.Stream.on('state.playing', () => {
         BxLogger.notice('stream-stats', 'peer connection', STATES.currentStream.peerConnection ? 'found' : 'missing');
-        unwatchHud = watchStreamHud(document.body, expanded => BxEventBus.Stream.emit('ui.streamHud.rendered', { expanded }));
     });
 
-    BxEventBus.Stream.on('state.stopped', () => {
-        unwatchHud();
-        StreamStats.getInstance().destroy();
-    });
+    BxEventBus.Stream.on('state.stopped', () => StreamStats.getInstance().destroy());
 }
 
 function installVolumeBooster(appState: AppState) {
