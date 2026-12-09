@@ -21,17 +21,39 @@ class FakeAudioContext extends EventTarget {
         return Promise.resolve();
     }
 
+    readonly sources: Array<FakeAudioNode & { stream: FakeMediaStream }> = [];
+
     createGain() {
-        return { gain: { value: 1 }, connect: (node: unknown) => node };
+        return Object.assign(new FakeAudioNode(), { gain: { value: 1 } });
     }
 
-    createMediaStreamSource() {
-        return { connect: (node: unknown) => node };
+    createMediaStreamSource(stream: FakeMediaStream) {
+        const source = Object.assign(new FakeAudioNode(), { stream });
+        this.sources.push(source);
+        return source;
+    }
+
+    streamsReachingSpeakers() {
+        return this.sources.map(({ stream, output }) => {
+            const gainNode = output as { gain: { value: number }, output?: unknown } | undefined;
+            return { stream, gain: gainNode?.output === this.destination ? gainNode.gain.value : null };
+        });
+    }
+}
+
+class FakeAudioNode {
+    output?: unknown;
+
+    connect<T>(node: T): T {
+        this.output = node;
+        return node;
     }
 }
 
 class FakeMediaStream {
-    getAudioTracks = () => [{ kind: 'audio' }];
+    constructor(readonly kinds: string[] = ['audio']) {}
+
+    getAudioTracks = () => this.kinds.filter(kind => kind === 'audio').map(kind => ({ kind }));
 }
 
 const globals = globalThis as any;
@@ -45,10 +67,14 @@ beforeEach(() => {
 
 afterEach(() => Object.assign(globals, originals));
 
+function mediaContainer(...$media: Array<{ srcObject: FakeMediaStream | null, muted: boolean }>) {
+    return { querySelectorAll: () => $media } as unknown as Element;
+}
+
 function siteAudioElement() {
-    const $audio = { srcObject: new FakeMediaStream(), muted: false };
-    const $container = { querySelectorAll: () => [$audio] } as unknown as Element;
-    return { $audio, $container };
+    const $video = { srcObject: new FakeMediaStream(['video']), muted: false };
+    const $audio = { srcObject: new FakeMediaStream(['audio']), muted: false };
+    return { $audio, $container: mediaContainer($video, $audio) };
 }
 
 function userGesture(target: EventTarget, type = 'pointerdown') {
@@ -57,13 +83,16 @@ function userGesture(target: EventTarget, type = 'pointerdown') {
 }
 
 describe("boostStreamAudio", () => {
-    test("mutes the site's audio element and boosts it when the page already has a user gesture", () => {
+    test("mutes the site's audio element and plays its stream boosted when the page already has a user gesture", () => {
         userActivated = true;
         const { $audio, $container } = siteAudioElement();
 
         const boosted = boostStreamAudio($container, 200, gestureTriggers(new EventTarget()))!;
 
-        expect(boosted.gainNode.gain.value).toBe(2);
+        const [played, ...others] = (boosted.audioContext as unknown as FakeAudioContext).streamsReachingSpeakers();
+        expect(played.stream).toBe($audio.srcObject);
+        expect(played.gain).toBe(2);
+        expect(others).toEqual([]);
         expect($audio.muted).toBe(true);
     });
 
@@ -105,7 +134,7 @@ describe("boostStreamAudio", () => {
     });
 
     test("returns nothing when the container has no element carrying audio", () => {
-        const $container = { querySelectorAll: () => [{ srcObject: null, muted: false }] } as unknown as Element;
+        const $container = mediaContainer({ srcObject: null, muted: false }, { srcObject: new FakeMediaStream(['video']), muted: false });
 
         expect(boostStreamAudio($container, 200, [])).toBeNull();
     });

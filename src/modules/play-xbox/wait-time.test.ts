@@ -39,7 +39,8 @@ describe("waitTimeFetch", () => {
 
     test("ignores Remote Play logins and wait times", async () => {
         const { logins, waitTimes, handlers } = observer();
-        const fetch = waitTimeFetch(server('{"gsToken":"xhome-token","offeringSettings":{"regions":[]}}'), handlers);
+        const body = JSON.stringify({ gsToken: 'xhome-token', offeringSettings: { regions: [{ name: 'WestUS', baseUri: 'https://wus.core.gssv-play-prod.xboxlive.com', isDefault: true }] } });
+        const fetch = waitTimeFetch(server(body), handlers);
 
         await fetch('https://xhome.gssv-play-prod.xboxlive.com/v2/login/user');
         await fetch('https://xhome.gssv-play-prod.xboxlive.com/v1/waittime/CONSOLE');

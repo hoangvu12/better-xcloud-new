@@ -23,7 +23,7 @@ class FakeTakConfig {
 }
 
 class FakeGameStream extends EventTarget {
-    connectedWith: XcloudTitleInfo[] = [];
+    connectedWith: unknown[][] = [];
     tak: { config: FakeTakConfig };
 
     constructor(titleId?: string) {
@@ -31,8 +31,8 @@ class FakeGameStream extends EventTarget {
         this.tak = { config: new FakeTakConfig(titleId) };
     }
 
-    async cloudConnect(titleInfo: XcloudTitleInfo) {
-        this.connectedWith.push(titleInfo);
+    async cloudConnect(...args: unknown[]) {
+        this.connectedWith.push(args);
     }
 
     sendTouchControlsCommand(command: string) {
@@ -50,6 +50,9 @@ describe("touchTitleInfo", () => {
         const { titleInfo: edited, takeOver } = touchTitleInfo(minecraft, ALL);
         expect(takeOver).toBe(false);
         expect(edited.details.supportedTabs).toEqual([{ id: 'tab' }]);
+
+        expect(touchTitleInfo(titleInfo('NATIVETOUCHGAME', 3, ['Controller', 'NativeTouch']), ALL).takeOver).toBe(false);
+        expect(touchTitleInfo(titleInfo('GENERICTOUCHGAME', 4, ['Controller', 'GenericTouch']), ALL).takeOver).toBe(false);
     });
 
     test("does not take over in the default mode", () => {
@@ -57,7 +60,7 @@ describe("touchTitleInfo", () => {
     });
 
     test("removes the site's touch overlays when touch is off, without touching the cached title info", () => {
-        const minecraft = titleInfo('MINECRAFT', 2, ['Controller', 'CustomTouchOverlay', 'NativeTouch'], [{ id: 'tab' }]);
+        const minecraft = titleInfo('MINECRAFT', 2, ['Controller', 'CustomTouchOverlay', 'NativeTouch', 'GenericTouch'], [{ id: 'tab' }]);
         const { titleInfo: edited, takeOver } = touchTitleInfo(minecraft, { ...ALL, mode: TouchControllerMode.OFF });
         expect(takeOver).toBe(false);
         expect(edited.details.supportedInputTypes).toEqual(['Controller', 'NativeTouch']);
@@ -80,13 +83,16 @@ describe("touchTitleInfo", () => {
 });
 
 describe("watchCloudConnect", () => {
-    test("connects the site with the edited title info", async () => {
+    test("connects the site with the edited title info and the site's own session options", async () => {
         const gameStream = new FakeGameStream();
         watchCloudConnect(gameStream as unknown as TouchGameStream, info => touchTitleInfo(info, { ...ALL, mode: TouchControllerMode.OFF }).titleInfo);
+        const sessionOptions = { options: {}, inputConfiguration: { enableTouchInput: true } };
 
-        await gameStream.cloudConnect(titleInfo('MINECRAFT', 2, ['Controller', 'CustomTouchOverlay'], [{ id: 'tab' }]));
+        await gameStream.cloudConnect(titleInfo('MINECRAFT', 2, ['Controller', 'CustomTouchOverlay'], [{ id: 'tab' }]), sessionOptions);
 
-        expect(gameStream.connectedWith[0].details.supportedTabs).toEqual([]);
+        const [[connectedTitle, ...rest]] = gameStream.connectedWith as [[XcloudTitleInfo, ...unknown[]]];
+        expect(connectedTitle.details.supportedTabs).toEqual([]);
+        expect(rest).toEqual([sessionOptions]);
     });
 });
 
@@ -110,12 +116,13 @@ describe("showTouchLayout", () => {
         expect(config.received).toEqual([{ command: 'show', layout: '' }]);
     });
 
-    test("shows the bundled custom layout for a game that has one", async () => {
-        const config = new FakeTakConfig('2079757188');
-        const layout = await showTouchLayout(config);
+    test("shows the bundled default layout for a game that has several", async () => {
+        const forzaHorizon6 = new FakeTakConfig('2079757188');
+        const layout = await showTouchLayout(forzaHorizon6);
 
+        expect(layout?.name).toBe('Layout 1');
         expect(layout?.content).toContainKeys(['left', 'right']);
-        expect(config.received).toEqual([{ id: expect.stringContaining('2079757188'), displayName: layout!.name, layoutFile: layout }]);
+        expect(forzaHorizon6.received).toEqual([{ id: expect.stringContaining('2079757188'), displayName: 'Layout 1', layoutFile: layout }]);
     });
 });
 
