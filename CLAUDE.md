@@ -16,3 +16,4 @@ Single-context: `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/d
 
 - Tests: `bun test`.
 - Live checks on play.xbox.com: `bun run dev [--checkout <path>]` serves a fresh build to the Tampermonkey dev loader. See `docs/dev-loader.md`.
+- Site snapshot, anchor health and API recordings: `bun run snapshot`. See `docs/site-snapshot.md`.

@@ -1,6 +1,7 @@
 import { BxLogger } from "@utils/bx-logger";
 import { HookRegistry } from "./hook-registry";
 import { pageKindOf } from "./page-kind";
+import { recordingFetch, type Exchange, type Recording } from "./recorder";
 
 const ROUTER_TIMEOUT_AFTER_LOAD_MS = 10_000;
 
@@ -67,10 +68,34 @@ async function trackPageKind() {
     router.subscribe(onState);
 }
 
+function installRecorder() {
+    const exchanges: Exchange[] = [];
+    window.fetch = recordingFetch(window.fetch, exchange => {
+        exchanges.push(exchange);
+        BxLogger.notice('recorder', 'captured', exchange.endpoint, exchange.status);
+    });
+
+    const json = () => JSON.stringify({
+        site: { version: readMeta('web-app-version'), commit: readMeta('web-app-commit') },
+        exchanges,
+    } satisfies Recording, null, 2);
+
+    (window as any).BxRecordings = {
+        json,
+        download() {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([json()], { type: 'application/json' }));
+            link.download = `bxc-recordings-${readMeta('web-app-version')}-${Date.now()}.json`;
+            link.click();
+        },
+    };
+}
+
 export function startPlayXbox() {
     const hooks = new HookRegistry();
     hooks.register('site-version', ['site-version'], readSiteVersion);
     hooks.register('router', ['page-kind'], trackPageKind);
+    hooks.register('recorder', ['debug-export'], installRecorder);
 
     hooks.attachAll().then(statuses => {
         for (const status of statuses) {
