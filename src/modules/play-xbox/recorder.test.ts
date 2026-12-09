@@ -64,6 +64,7 @@ describe("recordingFetch", () => {
         ['https://xhome.gssv-play-prod.xboxlive.com/v2/login/user', 'login'],
         ['https://weu.core.gssv-play-prod.xboxlive.com/v5/sessions/home/play', 'home-play'],
         ['https://weu.core.gssv-play-prod.xboxlive.com/v5/sessions/home/ABC/ice', 'ice'],
+        ['https://weu.core.gssv-play-prod.xboxlive.com/v5/sessions/cloud/ABC/sdp', 'sdp'],
         ['https://weu.core.gssv-play-prod.xboxlive.com/v1/waittime/FORTNITE', 'waittime'],
     ])("%s is recorded as %s", async (url, endpoint) => {
         const exchanges: Exchange[] = [];
@@ -74,7 +75,6 @@ describe("recordingFetch", () => {
 
     test.each([
         'https://weu.core.gssv-play-prod.xboxlive.com/v5/sessions/cloud/ABC/state',
-        'https://weu.core.gssv-play-prod.xboxlive.com/v5/sessions/cloud/ABC/sdp',
         'https://emerald.xboxservices.com/xboxcomfd/experimentation',
         'https://play.xbox.com/__manifest?paths=/',
         '/assets/locales/en-US.json',

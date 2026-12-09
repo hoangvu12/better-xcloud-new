@@ -45,6 +45,19 @@ export const HOOK_ANCHORS: Record<string, Array<string | RegExp>> = {
         /\.srcObject=this\.videoMediaStream\)/,
         '.renderTarget&&=(this.renderTarget.srcObject=null,',
     ],
+    'sdp-rewrite': [
+        /\.peerConnection\?\.setLocalDescription\([\w$]+\)\)\)\.then\(\(\)=>\{let [\w$]+=this\.peerConnection\?\.localDescription\?\.sdp;/,
+        /messageType:`offer`,requestId:this\.requestId,sdp:[\w$]+,/,
+    ],
+    'stream-stats': [
+        'testId:`stream-quick-actions-toggle`',
+        /\(`button`,\{ref:[\w$]+,"data-testid":[\w$]+,[^}]*"aria-expanded":/,
+    ],
+    'volume-booster': [
+        /\.audioTarget=document\.createElement\(`audio`\),this\.audioTarget\.muted=!1,/,
+        /\.srcObject=this\.audioMediaStream,/,
+        /this\.combinedAudioVideoStream=new MediaStream\(\[\.\.\.this\.videoMediaStream\.getTracks\(\),\.\.\.this\.audioMediaStream\.getTracks\(\)\]\),[\w$]+\.srcObject=this\.combinedAudioVideoStream/,
+    ],
     'splash-video': [
         /`\/assets\/XboxSplashScreen-[\w-]+\.mp4`/,
         '.getLogger(`XboxSplashVideo`)',

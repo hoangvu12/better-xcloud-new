@@ -1,6 +1,6 @@
 import { scrub } from "./scrub";
 
-export type Endpoint = 'login' | 'cloud-play' | 'home-play' | 'configuration' | 'ice' | 'waittime';
+export type Endpoint = 'login' | 'cloud-play' | 'home-play' | 'configuration' | 'sdp' | 'ice' | 'waittime';
 
 export type Exchange = {
     endpoint: Endpoint,
@@ -24,6 +24,7 @@ const ENDPOINT_PATHS: Array<[Endpoint, RegExp]> = [
     ['cloud-play', /\/sessions\/cloud\/play$/],
     ['home-play', /\/sessions\/home\/play$/],
     ['configuration', /\/sessions\/.+\/configuration$/],
+    ['sdp', /\/sessions\/.+\/sdp$/],
     ['ice', /\/sessions\/.+\/ice$/],
     ['waittime', /\/v1\/waittime\/[^/]+$/],
 ];

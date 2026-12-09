@@ -1,3 +1,24 @@
+import { CodecProfile } from "@/enums/pref-values";
+
+export type SdpRewrite = {
+    codec: CodecProfile,
+    maxVideoBitrateKbps: number | null,
+};
+
+export function rewriteLocalDescriptions(rtcPrototype: RTCPeerConnection, { codec, maxVideoBitrateKbps }: SdpRewrite) {
+    const nativeSetLocalDescription: (description?: RTCLocalSessionDescriptionInit) => Promise<void> = rtcPrototype.setLocalDescription;
+    rtcPrototype.setLocalDescription = function(this: RTCPeerConnection, description?: RTCLocalSessionDescriptionInit) {
+        if (description?.sdp) {
+            let sdp = description.sdp;
+            codec !== CodecProfile.DEFAULT && (sdp = setCodecPreferences(sdp, codec));
+            maxVideoBitrateKbps && (sdp = patchSdpBitrate(sdp, maxVideoBitrateKbps));
+            description = { type: description.type, sdp };
+        }
+
+        return nativeSetLocalDescription.call(this, description);
+    };
+}
+
 export function setCodecPreferences(sdp: string, preferredCodec: string) {
     const h264Pattern = /a=fmtp:(\d+).*profile-level-id=([0-9a-f]{6})/g;
     const profilePrefix = preferredCodec === 'high' ? '4d' : (preferredCodec === 'low' ? '420' : '42e');

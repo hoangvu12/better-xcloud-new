@@ -17,7 +17,7 @@ import { TouchController } from "@modules/touch-controller";
 import { streamRequestFetch, type StreamRequestSettings } from "./stream-requests";
 import { SettingsDialog } from "@/modules/ui/dialog/settings-dialog";
 import { NATIVE_FETCH } from "@utils/bx-flags";
-import { NativeMkbMode } from "@/enums/pref-values";
+import { CodecProfile, NativeMkbMode } from "@/enums/pref-values";
 import { GamePassCloudGallery } from "@/enums/game-pass-gallery";
 import { blockingFetch, blockingSendBeacon, blockList, blockXhr } from "./request-blocking";
 import { siglFetch } from "./catalog-lists";
@@ -26,7 +26,12 @@ import { BxEventBus } from "@utils/bx-event-bus";
 import { AppState, type AppObjects, type DataRouter, type RuntimeEnvironment } from "./app-state";
 import { findRuntimeEnvironment } from "./react-internals";
 import { watchStreamVideo } from "./stream-video";
-import { skipSplashVideo, takeOverStreamVideo } from "@utils/monkey-patches";
+import { skipSplashVideo, takeOverStreamVideo, sdpRewritePrefs } from "@utils/monkey-patches";
+import { rewriteLocalDescriptions } from "@utils/sdp";
+import { StreamStats } from "@/modules/stream/stream-stats";
+import { StreamStatsCollector } from "@utils/stream-stats-collector";
+import { boostStreamAudio, type BoostedAudio } from "./stream-audio";
+import { watchStreamHud } from "./stream-hud";
 import { updateVideoPlayer } from "@/modules/stream/stream-settings-utils";
 import { ScreenshotManager } from "@utils/screenshot-manager";
 import { WebGPUPlayer } from "@/modules/player/webgpu/webgpu-player";
@@ -48,6 +53,16 @@ const STREAM_VIDEO_PREFS = [
     StreamPref.VIDEO_POSITION,
     StreamPref.VIDEO_MAX_FPS,
     GlobalPref.SCREENSHOT_APPLY_FILTERS,
+];
+const STREAM_STATS_PREFS = [
+    StreamPref.STATS_ITEMS,
+    StreamPref.STATS_SHOW_WHEN_PLAYING,
+    StreamPref.STATS_QUICK_GLANCE_ENABLED,
+    StreamPref.STATS_POSITION,
+    StreamPref.STATS_TEXT_SIZE,
+    StreamPref.STATS_OPACITY_ALL,
+    StreamPref.STATS_OPACITY_BACKGROUND,
+    StreamPref.STATS_CONDITIONAL_FORMATTING,
 ];
 const APP_OBJECTS: Array<keyof AppObjects> = ['router', 'queryClient', 'settings', 'gameStream', 'streamSession', 'inputChannel', 'peerConnection', 'xboxTitleId', 'titleInfo'];
 
@@ -150,6 +165,7 @@ function exposeAppState(appState: AppState) {
     appState.subscribe('inputChannel', inputChannel => window.BX_EXPOSED.inputChannel = inputChannel);
     appState.subscribe('streamSession', streamSession => window.BX_EXPOSED.streamSession = streamSession);
     appState.subscribe('titleInfo', titleInfo => STATES.currentStream.titleInfo = titleInfo);
+    appState.subscribe('peerConnection', peerConnection => STATES.currentStream.peerConnection = peerConnection);
     appState.subscribe('xboxTitleId', xboxTitleId => {
         STATES.currentStream.xboxTitleId = xboxTitleId;
         BxEventBus.Stream.emit('xboxTitleId.changed', { id: xboxTitleId ?? -1 });
@@ -286,6 +302,53 @@ function installStreamVideo() {
     });
 }
 
+function installSdpRewrite() {
+    const sdpRewrite = sdpRewritePrefs();
+    BxLogger.notice('sdp', 'codec', sdpRewrite.codec, 'max video bitrate', sdpRewrite.maxVideoBitrateKbps ? `${sdpRewrite.maxVideoBitrateKbps} kbps` : 'unlimited');
+    if (sdpRewrite.codec !== CodecProfile.DEFAULT || sdpRewrite.maxVideoBitrateKbps) {
+        rewriteLocalDescriptions(RTCPeerConnection.prototype, sdpRewrite);
+    }
+}
+
+function installStreamStats(appState: AppState) {
+    BxEventBus.Stream.on('state.playing', appState.refresh);
+    StreamStatsCollector.setupEvents();
+    StreamStats.setupEvents();
+
+    let unwatchHud = () => {};
+    BxEventBus.Stream.on('state.playing', () => {
+        BxLogger.notice('stream-stats', 'peer connection', STATES.currentStream.peerConnection ? 'found' : 'missing');
+        unwatchHud = watchStreamHud(document.body, expanded => BxEventBus.Stream.emit('ui.streamHud.rendered', { expanded }));
+    });
+
+    BxEventBus.Stream.on('state.stopped', () => {
+        unwatchHud();
+        StreamStats.getInstance().destroy();
+    });
+}
+
+function installVolumeBooster() {
+    if (!getGlobalPref(GlobalPref.AUDIO_VOLUME_CONTROL_ENABLED)) {
+        return;
+    }
+
+    let boosted: BoostedAudio | null = null;
+    BxEventBus.Stream.on('state.playing', ({ $video }) => {
+        const volume = getStreamPref(StreamPref.AUDIO_VOLUME);
+        boosted = boostStreamAudio($video!.parentElement!, volume);
+        BxLogger.notice('volume', boosted ? `${volume}%` : 'stream audio not found');
+        STATES.currentStream.audioContext = boosted?.audioContext ?? null;
+        STATES.currentStream.audioGainNode = boosted?.gainNode ?? null;
+    });
+
+    BxEventBus.Stream.on('state.stopped', () => {
+        boosted?.stop();
+        boosted = null;
+        STATES.currentStream.audioContext = null;
+        STATES.currentStream.audioGainNode = null;
+    });
+}
+
 async function fetchTouchLayoutIds(): Promise<string[]> {
     const response = await NATIVE_FETCH(GhPagesUtils.getUrl('touch-layouts/ids.json'));
     return response.json();
@@ -343,6 +406,9 @@ export function startPlayXbox() {
     hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
     hooks.register('stream-video', STREAM_VIDEO_PREFS, installStreamVideo);
     hooks.register('splash-video', [GlobalPref.UI_SKIP_SPLASH_VIDEO], installSplashSkip);
+    hooks.register('sdp-rewrite', [GlobalPref.STREAM_CODEC_PROFILE, GlobalPref.STREAM_MAX_VIDEO_BITRATE], installSdpRewrite);
+    hooks.register('stream-stats', STREAM_STATS_PREFS, () => installStreamStats(appState));
+    hooks.register('volume-booster', [GlobalPref.AUDIO_VOLUME_CONTROL_ENABLED, StreamPref.AUDIO_VOLUME], installVolumeBooster);
     hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE, GlobalPref.NATIVE_MKB_FORCED_GAMES], GhPagesUtils.fetchLatestCommit);
     SettingsDialog.unavailableReason = pref => hooks.unavailableReason(pref);
 
