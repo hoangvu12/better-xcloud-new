@@ -115,17 +115,14 @@ export class TouchController {
     */
 
     static toggleVisibility(): boolean {
-        if (!TouchController.#dataChannel) {
+        const $surfaces = Array.from(document.querySelectorAll('[id^="BabylonCanvasContainer-"]'), $canvasContainer => $canvasContainer.parentElement!);
+        if (!$surfaces.length) {
             return false;
         }
 
-        const $container = document.querySelector('#BabylonCanvasContainer-main')?.parentElement;
-        if (!$container) {
-            return false;
-        }
-
-        $container.classList.toggle('bx-offscreen');
-        return !$container.classList.contains('bx-offscreen');
+        const hide = !$surfaces[0].classList.contains('bx-offscreen');
+        $surfaces.forEach($surface => $surface.classList.toggle('bx-offscreen', hide));
+        return !hide;
     }
 
     static reset() {

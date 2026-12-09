@@ -7,6 +7,7 @@ const IDLE_WARNING_REASON = 'WarningForBeingIdle';
 const MAX_REPORTED_DECODE_MS = 10;
 const MESSAGE_CHANNEL_LABEL = 'message';
 const TOUCH_INPUT_TARGET = '/streaming/characteristics/touchinputenabledchanged';
+const VIRTUAL_GAMEPAD_ID = 'Better xCloud';
 
 const EMPTY_GAMEPAD_MAPPING = {
     GamepadIndex: 0,
@@ -173,6 +174,20 @@ function onGamepadChangedPerPlayer(this: SourceManagedInputSink, source: string,
     this.gamepadStates.delete(index);
     const position = this.gamepadMappingsToSend.findIndex(mapping => mapping.GamepadIndex === index);
     position !== -1 && this.gamepadMappingsToSend.splice(position, 1);
+}
+
+type ToastableGamepad = Gamepad & { _noToast?: boolean };
+type GamepadPage = Pick<Window, 'dispatchEvent'> & { navigator: Pick<Navigator, 'getGamepads'> };
+
+export function reconnectGamepadsAround(page: GamepadPage, change: () => void) {
+    const gamepads = page.navigator.getGamepads().filter((gamepad): gamepad is ToastableGamepad => !!gamepad?.connected && !gamepad.id.includes(VIRTUAL_GAMEPAD_ID));
+    const dispatch = (type: string) => gamepads.forEach(gamepad => page.dispatchEvent(Object.assign(new Event(type), { gamepad })));
+
+    gamepads.forEach(gamepad => gamepad._noToast = true);
+    dispatch('gamepaddisconnected');
+    change();
+    dispatch('gamepadconnected');
+    gamepads.forEach(gamepad => delete gamepad._noToast);
 }
 
 const singlePlayerHandlers = new WeakMap<SourceManagedInputSink, GamepadHandlers>();
