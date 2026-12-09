@@ -46,6 +46,7 @@ import { registerBrowseUi } from "./browse-ui";
 import { installStreamUi } from "./stream-ui";
 import { installGuide } from "./guide";
 import { skipPostStreamFeedback } from "./feedback-dialog";
+import { registerStreamEngineHooks } from "./stream-engine-hooks";
 
 const TIMEOUT_AFTER_LOAD_MS = 10_000;
 const HYDRATION_POLL_MS = 100;
@@ -489,6 +490,7 @@ export function startPlayXbox() {
     hooks.register('guide', ['guide'], () => installGuide(appState));
     hooks.register('feedback-dialog', [GlobalPref.UI_DISABLE_FEEDBACK_DIALOG], () => installFeedbackSkip(appState));
     hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE], GhPagesUtils.fetchLatestCommit);
+    registerStreamEngineHooks(hooks, appState);
     SettingsDialog.unavailableReason = pref => hooks.unavailableReason(pref);
 
     hooks.attachAll().then(statuses => {
