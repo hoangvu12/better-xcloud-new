@@ -4,7 +4,7 @@ import { GlobalPref } from "@/enums/pref-keys";
 import type { AppState } from "./app-state";
 import type { HookRegistry } from "./hook-registry";
 import { wrapFetch } from "./fetch-chain";
-import { isHydrationCommitted, waitForReactTree } from "./react-internals";
+import { hydrationCommitted } from "./react-internals";
 import { waitTimeFetch } from "./wait-time";
 import { installLoadingScreen } from "./loading-screen";
 import { installGameCards } from "./game-cards";
@@ -13,11 +13,6 @@ import { DEFAULT_IMAGE_QUALITY, installImageQuality } from "./image-quality";
 import { nativeMkbGames } from "./stream-input";
 import { nativeMkbPrefs } from "./mkb";
 
-
-// React hydrates the whole <html>; nodes added before hydration commits are a hydration mismatch.
-function hydrationCommitted() {
-    return waitForReactTree(container => isHydrationCommitted(container) || undefined, 'React hydration not committed');
-}
 
 function customInputs(touchLayoutIds: string[]) {
     const upperCase = (ids: string[]) => new Set(ids.map(id => id.toUpperCase()));

@@ -71,3 +71,8 @@ export function waitForReactTree<T>(find: (container: HTMLElement) => T | undefi
         }, notFound);
     });
 }
+
+// React hydrates the whole <html>; nodes added before hydration commits are a hydration mismatch.
+export function hydrationCommitted(): Promise<true> {
+    return waitForReactTree(container => isHydrationCommitted(container) || undefined, 'React hydration not committed');
+}
