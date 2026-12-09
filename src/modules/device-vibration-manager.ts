@@ -2,6 +2,8 @@ import { AppInterface, STATES } from "@utils/global";
 import { StreamSettings } from "@/utils/stream-settings";
 import { BxEventBus } from "@/utils/bx-event-bus";
 
+const INPUT_CHANNEL_LABELS = ['input', 'reliableinput', 'unreliableinput'];
+
 const VIBRATION_DATA_MAP = {
     gamepadIndex: 8,
     leftMotorPercent: 8,
@@ -31,34 +33,33 @@ export class DeviceVibrationManager {
         return DeviceVibrationManager.instance;
     }
 
-    private dataChannel: RTCDataChannel | null = null;
+    private dataChannels = new Set<RTCDataChannel>();
     private boundOnMessage: (e: MessageEvent) => void;
 
     constructor() {
         this.boundOnMessage = this.onMessage.bind(this);
 
-        BxEventBus.Stream.on('dataChannelCreated', payload => {
-            const { dataChannel } = payload;
-            if (dataChannel?.label === 'input') {
-                this.reset();
-
-                this.dataChannel = dataChannel;
-                this.setupDataChannel();
+        BxEventBus.Stream.on('dataChannelCreated', ({ dataChannel }) => {
+            if (!INPUT_CHANNEL_LABELS.includes(dataChannel.label)) {
+                return;
             }
+
+            this.dataChannels.add(dataChannel);
+            dataChannel.addEventListener('close', () => {
+                dataChannel.removeEventListener('message', this.boundOnMessage);
+                this.dataChannels.delete(dataChannel);
+            });
+            this.setupDataChannels();
         });
 
-        BxEventBus.Stream.on('deviceVibration.updated', () => this.setupDataChannel());
+        BxEventBus.Stream.on('deviceVibration.updated', () => this.setupDataChannels());
     }
 
-    private setupDataChannel() {
-        if (!this.dataChannel) {
-            return;
-        }
-
+    private setupDataChannels() {
         this.removeEventListeners();
 
         if (window.BX_STREAM_SETTINGS.deviceVibrationIntensity > 0) {
-            this.dataChannel.addEventListener('message', this.boundOnMessage);
+            this.dataChannels.forEach(dataChannel => dataChannel.addEventListener('message', this.boundOnMessage));
         }
     }
 
@@ -87,7 +88,7 @@ export class DeviceVibrationManager {
     }
 
     onMessage(e: MessageEvent) {
-        if (typeof e !== 'object' || !(e.data instanceof ArrayBuffer)) {
+        if (!(e.data instanceof ArrayBuffer)) {
             return;
         }
 
@@ -130,14 +131,11 @@ export class DeviceVibrationManager {
     }
 
     private removeEventListeners() {
-        // Clear event listeners in previous DataChannel
-        try {
-            this.dataChannel?.removeEventListener('message', this.boundOnMessage);
-        } catch (e) {}
+        this.dataChannels.forEach(dataChannel => dataChannel.removeEventListener('message', this.boundOnMessage));
     }
 
     reset() {
         this.removeEventListeners();
-        this.dataChannel = null;
+        this.dataChannels.clear();
     }
 }

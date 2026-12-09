@@ -78,16 +78,17 @@ export function patchRtcCodecs() {
     }
 }
 
-export function patchRtcPeerConnection() {
+export function patchRtcDataChannels() {
     const nativeCreateDataChannel = RTCPeerConnection.prototype.createDataChannel;
-    RTCPeerConnection.prototype.createDataChannel = function() {
-        // @ts-ignore
-        const dataChannel = nativeCreateDataChannel.apply(this, arguments);
+    RTCPeerConnection.prototype.createDataChannel = function(...args: Parameters<RTCPeerConnection['createDataChannel']>) {
+        const dataChannel = nativeCreateDataChannel.apply(this, args);
 
         BxEventBus.Stream.emit('dataChannelCreated', { dataChannel });
         return dataChannel;
     }
+}
 
+export function patchRtcPeerConnection() {
     const maxVideoBitrateDef = getGlobalPrefDefinition(GlobalPref.STREAM_MAX_VIDEO_BITRATE) as Extract<SettingDefinition, { min: number }>;
     const maxVideoBitrate = getGlobalPref(GlobalPref.STREAM_MAX_VIDEO_BITRATE);
     const codec = getGlobalPref(GlobalPref.STREAM_CODEC_PROFILE);
