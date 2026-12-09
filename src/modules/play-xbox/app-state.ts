@@ -6,7 +6,7 @@ export type DataRouter = {
     navigate(to: string): Promise<void> | void,
 };
 
-type QueryClient = {
+export type QueryClient = {
     getQueryData(queryKey: unknown[]): unknown,
     getQueryCache(): {
         getAll(): Array<{ queryKey: unknown[], state: { data: unknown } }>,

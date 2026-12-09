@@ -11,7 +11,7 @@ const EXPERIMENTATION_URLS = ['https://gears.xboxservices.com/Assignments/experi
 
 type LoginRegion = Pick<ServerRegion, 'name' | 'baseUri' | 'isDefault'>;
 
-function isCloudLogin(url: string) {
+export function isCloudLogin(url: string) {
     return url.split('?')[0].endsWith('/v2/login/user') && !url.startsWith('https://xhome.');
 }
 

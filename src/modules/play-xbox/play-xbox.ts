@@ -23,6 +23,7 @@ import { wrapFetch } from "./fetch-chain";
 import { BxEventBus } from "@utils/bx-event-bus";
 import { AppState, type AppObjects, type DataRouter, type RuntimeEnvironment } from "./app-state";
 import { findRuntimeEnvironment } from "./react-internals";
+import { registerBrowseUi } from "./browse-ui";
 
 const TIMEOUT_AFTER_LOAD_MS = 10_000;
 const HYDRATION_POLL_MS = 100;
@@ -244,6 +245,7 @@ export function startPlayXbox() {
     const touchLayoutIds = fetchTouchLayoutIds();
     hooks.register('catalog-lists', [GlobalPref.NATIVE_MKB_FORCED_GAMES], () => installCatalogLists(touchLayoutIds));
     hooks.register('touch-layout-list', [GlobalPref.TOUCH_CONTROLLER_MODE], async () => { await touchLayoutIds; });
+    registerBrowseUi(hooks, appState, touchLayoutIds);
     hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
     hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE, GlobalPref.NATIVE_MKB_FORCED_GAMES], GhPagesUtils.fetchLatestCommit);
     SettingsDialog.unavailableReason = pref => hooks.unavailableReason(pref);
