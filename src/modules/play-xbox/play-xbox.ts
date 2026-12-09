@@ -30,6 +30,7 @@ import { updateVideoPlayer } from "@/modules/stream/stream-settings-utils";
 import { ScreenshotManager } from "@utils/screenshot-manager";
 import { WebGPUPlayer } from "@/modules/player/webgpu/webgpu-player";
 import { BxEvent } from "@utils/bx-event";
+import { registerStreamEngineHooks } from "./stream-engine-hooks";
 
 const TIMEOUT_AFTER_LOAD_MS = 10_000;
 const HYDRATION_POLL_MS = 100;
@@ -316,6 +317,7 @@ export function startPlayXbox() {
     hooks.register('stream-video', STREAM_VIDEO_PREFS, installStreamVideo);
     hooks.register('splash-video', [GlobalPref.UI_SKIP_SPLASH_VIDEO], installSplashSkip);
     hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE, GlobalPref.NATIVE_MKB_FORCED_GAMES], GhPagesUtils.fetchLatestCommit);
+    registerStreamEngineHooks(hooks, appState);
     SettingsDialog.unavailableReason = pref => hooks.unavailableReason(pref);
 
     hooks.attachAll().then(statuses => {
