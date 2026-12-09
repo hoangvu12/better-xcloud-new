@@ -7,6 +7,7 @@ import { ScreenshotManager } from "@/utils/screenshot-manager";
 
 export class VideoPlayer extends BaseStreamPlayer {
     private $videoCss!: HTMLStyleElement;
+    private $svg!: Element;
     private $usmMatrix!: SVGFEConvolveMatrixElement;
 
     constructor($video: HTMLVideoElement, logTag: string) {
@@ -18,7 +19,7 @@ export class VideoPlayer extends BaseStreamPlayer {
 
         // Setup SVG filters
         const xmlns = 'http://www.w3.org/2000/svg';
-        const $svg = CE('svg', {
+        const $svg = this.$svg = CE('svg', {
                 id: 'bx-video-filters',
                 class: 'bx-gone',
                 xmlns,
@@ -68,6 +69,11 @@ export class VideoPlayer extends BaseStreamPlayer {
 
     clearFilters() {
         this.$videoCss.textContent = '';
+    }
+
+    destroy() {
+        this.$videoCss.remove();
+        this.$svg.remove();
     }
 
     private getVideoPlayerFilterStyle() {

@@ -6,6 +6,7 @@
 // @author       redphx
 // @license      MIT
 // @match        https://www.xbox.com/*/play*
+// @match        https://play.xbox.com/*
 // @run-at       document-start
 // @grant        none
 // ==/UserScript==

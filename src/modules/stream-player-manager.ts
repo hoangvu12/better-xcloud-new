@@ -187,5 +187,7 @@ export class StreamPlayerManager {
 
     destroy() {
         this.cleanUpCanvasPlayer();
+        this.videoPlayer.destroy();
+        this.playerType = StreamPlayerType.VIDEO;
     }
 }
