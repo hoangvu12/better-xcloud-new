@@ -15,6 +15,7 @@ import { NativeMkbMode } from "@/enums/pref-values";
 import { GamePassCloudGallery } from "@/enums/game-pass-gallery";
 import { blockingFetch, blockingSendBeacon, blockList, blockXhr } from "./request-blocking";
 import { siglFetch } from "./catalog-lists";
+import { wrapFetch } from "./fetch-chain";
 import { STATES } from "@utils/global";
 import { BxEventBus } from "@utils/bx-event-bus";
 import { AppState, type AppObjects, type DataRouter, type RuntimeEnvironment } from "./app-state";
@@ -131,10 +132,10 @@ function exposeAppState(appState: AppState) {
 
 function installRecorder() {
     const exchanges: Exchange[] = [];
-    window.fetch = recordingFetch(window.fetch, exchange => {
+    wrapFetch(window, inner => recordingFetch(inner, exchange => {
         exchanges.push(exchange);
         BxLogger.notice('recorder', 'captured', exchange.endpoint, exchange.status);
-    });
+    }));
 
     const json = () => JSON.stringify({
         site: { version: readMeta('web-app-version'), commit: readMeta('web-app-commit') },
@@ -154,7 +155,7 @@ function installRecorder() {
 
 function installRequestBlocking() {
     const blockOf = blockList({ tracking: getGlobalPref(GlobalPref.BLOCK_TRACKING), features: getGlobalPref(GlobalPref.BLOCK_FEATURES) });
-    window.fetch = blockingFetch(window.fetch, blockOf, url => BxLogger.notice('block', 'fetch', url));
+    wrapFetch(window, inner => blockingFetch(inner, blockOf, url => BxLogger.notice('block', 'fetch', url)));
     blockXhr(XMLHttpRequest.prototype, blockOf, url => BxLogger.notice('block', 'xhr', url));
     navigator.sendBeacon = blockingSendBeacon(navigator.sendBeacon.bind(navigator), blockOf, url => BxLogger.notice('block', 'beacon', url));
 }
@@ -166,10 +167,10 @@ async function fetchTouchLayoutIds(): Promise<string[]> {
 
 function installCatalogLists(touchLayoutIds: Promise<string[]>) {
     const forcedNativeMkb = getGlobalPref(GlobalPref.NATIVE_MKB_MODE) === NativeMkbMode.OFF ? [] : getGlobalPref(GlobalPref.NATIVE_MKB_FORCED_GAMES);
-    window.fetch = siglFetch(window.fetch, {
+    wrapFetch(window, inner => siglFetch(inner, {
         [GamePassCloudGallery.TOUCH]: touchLayoutIds,
         [GamePassCloudGallery.CLOUD_MOUSE_AND_KEYBOARD]: Promise.resolve(forcedNativeMkb),
-    });
+    }));
 }
 
 async function receiveHandoff(handoff: Handoff) {
