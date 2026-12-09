@@ -14,6 +14,7 @@ import type { AppState } from "./app-state";
 const HUD_GUIDE_BUTTON = 'NexusId';
 const HUD_BUTTONS = 'div[aria-hidden]';
 const HUD_STREAM_MENU_BUTTON = 'button[aria-expanded]';
+const HUD_TOGGLE = 'button[data-testid=stream-quick-actions-toggle]';
 const STREAM_MENU = '[role=menubar]';
 const DIALOG_STACK = 'popup-dialog';
 const NO_DIALOG = '/dialog';
@@ -54,8 +55,30 @@ function hudButtons() {
     return $guide && $container ? { $guide, $container } : null;
 }
 
+function isCollapsed($hudButtons: HTMLElement) {
+    return $hudButtons.getAttribute('aria-hidden') === 'true';
+}
+
 function showStreamMenu() {
-    hudButtons()?.$container.querySelector<HTMLElement>(HUD_STREAM_MENU_BUTTON)?.click();
+    const hud = hudButtons();
+    if (!hud) {
+        return;
+    }
+
+    const open = () => (hud.$container.querySelector<HTMLElement>(HUD_STREAM_MENU_BUTTON) ?? hud.$guide).click();
+    if (!isCollapsed(hud.$container)) {
+        open();
+        return;
+    }
+
+    const expanded = new MutationObserver(() => {
+        if (!isCollapsed(hud.$container)) {
+            expanded.disconnect();
+            open();
+        }
+    });
+    expanded.observe(hud.$container, { attributes: true, attributeFilter: ['aria-hidden'] });
+    document.querySelector<HTMLElement>(HUD_TOGGLE)!.click();
 }
 
 export function installStreamUi(appState: AppState) {
@@ -84,7 +107,7 @@ export function installStreamUi(appState: AppState) {
             Array.from(hud.$container.children).find($child => $child.contains(hud.$guide))!.before(...$hudButtons);
         }
 
-        const expanded = hud.$container.getAttribute('aria-hidden') !== 'true';
+        const expanded = !isCollapsed(hud.$container);
         if (expanded !== hudExpanded) {
             hudExpanded = expanded;
             BxEventBus.Stream.emit('ui.streamHud.rendered', { expanded });
