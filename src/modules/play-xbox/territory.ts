@@ -40,8 +40,20 @@ export function syncTerritory(jar: { cookie: string }, local: Storage, session: 
     return 'reload';
 }
 
+const IP_DERIVED_TERRITORY_HASH = JSON.stringify(['system', 'experimentation', 'ipDerivedTerritory']);
+
 export function withIpTerritory(json: string, territory: string): string {
-    return JSON.stringify(JSON.parse(json, (key, value) => key === 'trafficFilters' ? { ...value, territory } : value));
+    return JSON.stringify(JSON.parse(json, (key, value) => {
+        if (key === 'trafficFilters') {
+            return { ...value, territory };
+        }
+
+        if (value?.queryHash === IP_DERIVED_TERRITORY_HASH) {
+            return { ...value, state: { ...value.state, data: territory } };
+        }
+
+        return value;
+    }));
 }
 
 export function rewriteStoredTerritory(local: Storage, territory: string) {

@@ -164,12 +164,13 @@ const SSR_LOADER_DATA = JSON.stringify({
 });
 
 describe("withIpTerritory", () => {
-    test("rewrites the territory of every trafficFilters in the SSR loader data and nothing else", () => {
+    test("rewrites every trafficFilters territory and the dehydrated IP-derived territory in the SSR loader data, and nothing else", () => {
         const before = JSON.parse(SSR_LOADER_DATA);
         const after = JSON.parse(withIpTerritory(SSR_LOADER_DATA, 'BR'));
 
         before.json.queries[2].state.data.trafficFilters = { ...TRAFFIC_FILTERS, territory: 'BR' };
         before.json.queries[3].state.data.data.trafficFilters = { ...TRAFFIC_FILTERS, territory: 'BR' };
+        before.json.queries[4].state.data = 'BR';
         expect(after).toEqual(before);
     });
 });
