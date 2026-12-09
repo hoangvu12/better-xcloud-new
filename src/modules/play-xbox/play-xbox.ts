@@ -14,7 +14,6 @@ import { BxExposed } from "@utils/bx-exposed";
 import { GhPagesUtils } from "@utils/gh-pages";
 import { GlobalPref } from "@/enums/pref-keys";
 import { SettingsDialog } from "@/modules/ui/dialog/settings-dialog";
-import { NATIVE_FETCH } from "@utils/bx-flags";
 import { NativeMkbMode } from "@/enums/pref-values";
 import { GamePassCloudGallery } from "@/enums/game-pass-gallery";
 import { blockingFetch, blockingSendBeacon, blockList, blockXhr } from "./request-blocking";
@@ -191,11 +190,6 @@ function installRequestBlocking() {
     navigator.sendBeacon = blockingSendBeacon(navigator.sendBeacon.bind(navigator), blockOf, url => BxLogger.notice('block', 'beacon', url));
 }
 
-async function fetchTouchLayoutIds(): Promise<string[]> {
-    const response = await NATIVE_FETCH(GhPagesUtils.getUrl('touch-layouts/ids.json'));
-    return response.json();
-}
-
 function installCatalogLists(touchLayoutIds: Promise<string[]>) {
     const forcedNativeMkb = getGlobalPref(GlobalPref.NATIVE_MKB_MODE) === NativeMkbMode.OFF ? [] : getGlobalPref(GlobalPref.NATIVE_MKB_FORCED_GAMES);
     wrapFetch(window, inner => siglFetch(inner, {
@@ -241,11 +235,11 @@ export function startPlayXbox() {
     hooks.register('ip-territory', [GlobalPref.SERVER_BYPASS_RESTRICTION], () => rewriteIpTerritory(bypass));
     hooks.register('region', [GlobalPref.SERVER_REGION, GlobalPref.SERVER_BYPASS_RESTRICTION], () => installRegionFetch(bypass));
     hooks.register('request-blocking', [GlobalPref.BLOCK_TRACKING, GlobalPref.BLOCK_FEATURES], installRequestBlocking);
-    const touchLayoutIds = fetchTouchLayoutIds();
+    const touchLayoutIds = Promise.resolve(GhPagesUtils.getTouchControlCustomList());
     hooks.register('catalog-lists', [GlobalPref.NATIVE_MKB_FORCED_GAMES], () => installCatalogLists(touchLayoutIds));
     hooks.register('touch-layout-list', [GlobalPref.TOUCH_CONTROLLER_MODE], async () => { await touchLayoutIds; });
     hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
-    hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE, GlobalPref.NATIVE_MKB_FORCED_GAMES], GhPagesUtils.fetchLatestCommit);
+    hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE], GhPagesUtils.fetchLatestCommit);
     SettingsDialog.unavailableReason = pref => hooks.unavailableReason(pref);
 
     hooks.attachAll().then(statuses => {

@@ -11,7 +11,7 @@ import { showGamepadToast } from "@utils/gamepad";
 import { EmulatedMkbHandler } from "@modules/mkb/mkb-handler";
 import { StreamBadges } from "@modules/stream/stream-badges";
 import { StreamStats } from "@modules/stream/stream-stats";
-import { addCss, preloadFonts } from "@utils/css";
+import { addCss } from "@utils/css";
 import { LoadingScreen } from "@modules/loading-screen";
 import { MouseCursorHider } from "@modules/mkb/mouse-cursor-hider";
 import { TouchController } from "@modules/touch-controller";
@@ -197,9 +197,6 @@ function startXboxCom() {
             const $parent = document.querySelector('div[class*=PlayWithFriendsSkeleton]')?.closest<HTMLElement>('div[class*=HomePage-module]');
             $parent && ($parent.style.display = 'none');
         }
-
-        // Preload fonts
-        preloadFonts();
     });
 
     // Deep link
