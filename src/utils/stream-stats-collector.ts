@@ -329,6 +329,9 @@ export class StreamStatsCollector {
     }
 
     reset() {
+        this.lastVideoStat = null;
+        this.selectedCandidatePairId = null;
+
         const playTime = this.currentStats[StreamStat.PLAYTIME];
         playTime.seconds = 0;
         playTime.startTime = +new Date;

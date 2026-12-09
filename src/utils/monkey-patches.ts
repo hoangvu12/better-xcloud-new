@@ -1,7 +1,7 @@
 import { BxEvent } from "@utils/bx-event";
 import { STATES } from "@utils/global";
 import { BxLogger } from "@utils/bx-logger";
-import { patchSdpBitrate, setCodecPreferences } from "./sdp";
+import { rewriteLocalDescriptions, type SdpRewrite } from "./sdp";
 import { StreamPlayerManager } from "@/modules/stream-player-manager";
 import { GlobalPref, StreamPref } from "@/enums/pref-keys";
 import { CodecProfile } from "@/enums/pref-values";
@@ -83,6 +83,16 @@ export function patchRtcCodecs() {
     }
 }
 
+export function sdpRewritePrefs(): SdpRewrite {
+    const maxVideoBitrateDef = getGlobalPrefDefinition(GlobalPref.STREAM_MAX_VIDEO_BITRATE) as Extract<SettingDefinition, { min: number }>;
+    const maxVideoBitrate = getGlobalPref(GlobalPref.STREAM_MAX_VIDEO_BITRATE);
+
+    return {
+        codec: getGlobalPref(GlobalPref.STREAM_CODEC_PROFILE),
+        maxVideoBitrateKbps: maxVideoBitrate < maxVideoBitrateDef.max ? Math.round(maxVideoBitrate / 1000) : null,
+    };
+}
+
 export function patchRtcPeerConnection() {
     const nativeCreateDataChannel = RTCPeerConnection.prototype.createDataChannel;
     RTCPeerConnection.prototype.createDataChannel = function() {
@@ -93,30 +103,9 @@ export function patchRtcPeerConnection() {
         return dataChannel;
     }
 
-    const maxVideoBitrateDef = getGlobalPrefDefinition(GlobalPref.STREAM_MAX_VIDEO_BITRATE) as Extract<SettingDefinition, { min: number }>;
-    const maxVideoBitrate = getGlobalPref(GlobalPref.STREAM_MAX_VIDEO_BITRATE);
-    const codec = getGlobalPref(GlobalPref.STREAM_CODEC_PROFILE);
-
-    if (codec !== CodecProfile.DEFAULT || maxVideoBitrate < maxVideoBitrateDef.max) {
-        const nativeSetLocalDescription = RTCPeerConnection.prototype.setLocalDescription;
-        RTCPeerConnection.prototype.setLocalDescription = function(description?: RTCLocalSessionDescriptionInit): Promise<void> {
-            // Set preferred codec profile
-            if (codec !== CodecProfile.DEFAULT) {
-                arguments[0].sdp = setCodecPreferences(arguments[0].sdp, codec);
-            }
-
-            // Set maximum bitrate
-            try {
-                if (maxVideoBitrate < maxVideoBitrateDef.max && description) {
-                    arguments[0].sdp = patchSdpBitrate(arguments[0].sdp, Math.round(maxVideoBitrate / 1000));
-                }
-            } catch (e) {
-                BxLogger.error('setLocalDescription', e);
-            }
-
-            // @ts-ignore
-            return nativeSetLocalDescription.apply(this, arguments);
-        };
+    const sdpRewrite = sdpRewritePrefs();
+    if (sdpRewrite.codec !== CodecProfile.DEFAULT || sdpRewrite.maxVideoBitrateKbps) {
+        rewriteLocalDescriptions(RTCPeerConnection.prototype, sdpRewrite);
     }
 
     const OrgRTCPeerConnection = window.RTCPeerConnection;
