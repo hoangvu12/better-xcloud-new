@@ -1,26 +1,20 @@
 import { StorageKey } from "@/enums/pref-keys";
 import { NATIVE_FETCH } from "./bx-flags";
-import { BxLogger } from "./bx-logger";
 import { BxEventBus } from "./bx-event-bus";
 
 
 export class GhPagesUtils {
-    static fetchLatestCommit() {
+    static async fetchLatestCommit() {
         const url = 'https://api.github.com/repos/redphx/better-xcloud/branches/gh-pages';
 
-        NATIVE_FETCH(url, {
+        const response = await NATIVE_FETCH(url, {
             method: 'GET',
             headers: {
                 'Accept': 'application/vnd.github.v3+json',
             },
-        })
-            .then(response => response.json())
-            .then(data => {
-                const latestCommitHash = data.commit.sha;
-                window.localStorage.setItem(StorageKey.GH_PAGES_COMMIT_HASH, latestCommitHash);
-            }).catch(error => {
-                BxLogger.error('GhPagesUtils', 'Error fetching the latest commit:', error);
-            });
+        });
+        const data = await response.json();
+        window.localStorage.setItem(StorageKey.GH_PAGES_COMMIT_HASH, data.commit.sha);
     }
 
     static getUrl(path: string): string {

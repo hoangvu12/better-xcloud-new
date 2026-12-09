@@ -8,8 +8,12 @@ import { regionFetch } from "./region";
 import { syncTerritory, type TerritorySync } from "./territory";
 import { getGlobalPref } from "@utils/pref-utils";
 import { STATES } from "@utils/global";
-import { GlobalPref } from "@/enums/pref-keys";
 import { BypassServerIps } from "@/enums/bypass-servers";
+import { injectSettingsEntry } from "./settings-entry";
+import { BxExposed } from "@utils/bx-exposed";
+import { GhPagesUtils } from "@utils/gh-pages";
+import { GlobalPref } from "@/enums/pref-keys";
+import { SettingsDialog } from "@/modules/ui/dialog/settings-dialog";
 
 const ROUTER_TIMEOUT_AFTER_LOAD_MS = 10_000;
 
@@ -142,12 +146,17 @@ export function startPlayXbox() {
         receiveHandoff(handoff).catch(e => BxLogger.error('handoff', 'failed', e));
     }
 
+    window.BX_EXPOSED = BxExposed;
+
     const hooks = new HookRegistry();
     hooks.register('site-version', ['site-version'], readSiteVersion);
     hooks.register('router', ['page-kind'], trackPageKind);
     hooks.register('recorder', ['debug-export'], installRecorder);
     hooks.register('territory', [GlobalPref.SERVER_BYPASS_RESTRICTION], () => reportTerritory(territory, bypass));
     hooks.register('region', [GlobalPref.SERVER_REGION, GlobalPref.SERVER_BYPASS_RESTRICTION], () => installRegionFetch(bypass));
+    hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
+    hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE, GlobalPref.NATIVE_MKB_FORCED_GAMES], GhPagesUtils.fetchLatestCommit);
+    SettingsDialog.unavailableReason = pref => hooks.unavailableReason(pref);
 
     hooks.attachAll().then(statuses => {
         for (const status of statuses) {

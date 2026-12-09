@@ -410,6 +410,7 @@ const Texts = {
     "touch-controller": "Touch controller",
     "true-achievements": "TrueAchievements",
     "ui": "UI",
+    "unavailable": "Unavailable",
     "unexpected-behavior": "May cause unexpected behavior",
     "united-states": "United States",
     "unknown": "Unknown",

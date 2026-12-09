@@ -74,6 +74,7 @@ type SettingTabGroup = 'global' | 'stream' | 'controller' | 'mkb' | 'stats';
 export class SettingsDialog extends NavigationDialog {
     private static instance: SettingsDialog;
     public static getInstance = () => SettingsDialog.instance ?? (SettingsDialog.instance = new SettingsDialog());
+    public static unavailableReason: (pref: AnyPref) => string | null = () => null;
     private readonly LOG_TAG = 'SettingsNavigationDialog';
 
     $container!: HTMLElement;
@@ -372,7 +373,7 @@ export class SettingsDialog extends NavigationDialog {
                 }, `❤️ ${t('support-better-xcloud')}`));
             },
 
-            $parent => {
+            window.location.hostname !== 'play.xbox.com' && ($parent => {
                 $parent.appendChild(createButton({
                     label: t('copy-settings-to-play-xbox-com'),
                     style: ButtonStyle.FROSTED | ButtonStyle.FULL_WIDTH | ButtonStyle.FOCUSABLE,
@@ -381,7 +382,7 @@ export class SettingsDialog extends NavigationDialog {
                         window.open(url, '_blank', 'noopener');
                     },
                 }));
-            },
+            }),
 
             // Clear data
             $parent => {
@@ -915,7 +916,11 @@ export class SettingsDialog extends NavigationDialog {
 
         let label = prefDefinition?.label || setting.label || '';
         let note: string | undefined | (() => HTMLElement) | HTMLElement = prefDefinition?.note || setting.note;
-        let unsupportedNote: string | undefined | (() => HTMLElement) | HTMLElement = prefDefinition?.unsupportedNote || setting.unsupportedNote;
+        const unavailableReason = pref ? SettingsDialog.unavailableReason(pref) : null;
+        const hasControl = !prefDefinition?.unsupported && !unavailableReason;
+        let unsupportedNote: string | undefined | (() => HTMLElement) | HTMLElement = unavailableReason
+            ? `⚠️ ${t('unavailable')}: ${unavailableReason}`
+            : prefDefinition?.unsupportedNote || setting.unsupportedNote;
         const experimental = prefDefinition?.experimental || setting.experimental;
 
         // Render note lazily
@@ -951,7 +956,7 @@ export class SettingsDialog extends NavigationDialog {
             $note = CE('div', { class: 'bx-settings-dialog-note' }, note);
         }
 
-        const $row = createSettingRow(label, !prefDefinition?.unsupported && $control, {
+        const $row = createSettingRow(label, hasControl && $control, {
             $note,
             multiLines: setting.multiLines,
             icon: prefDefinition?.labelIcon,
@@ -969,7 +974,7 @@ export class SettingsDialog extends NavigationDialog {
         }
 
         $tabContent.appendChild($row);
-        !prefDefinition?.unsupported && setting.onCreated && setting.onCreated(setting, $control);
+        hasControl && setting.onCreated && setting.onCreated(setting, $control);
     }
 
     private renderSettingsSection(settingTab: SettingTab, sections: Array<SettingTabSection | HTMLElement | false>): HTMLElement {
