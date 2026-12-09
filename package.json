@@ -10,7 +10,8 @@
     "build": "build.ts"
   },
   "scripts": {
-    "dev": "bun scripts/dev-server.ts"
+    "dev": "bun scripts/dev-server.ts",
+    "snapshot": "bun scripts/snapshot/refresh.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.2.21",

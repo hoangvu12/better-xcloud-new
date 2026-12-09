@@ -3,6 +3,7 @@ import { LocalDb } from "@utils/local-db/local-db";
 import { importHandoff, readHandoff, type Handoff } from "@utils/settings-handoff";
 import { HookRegistry } from "./hook-registry";
 import { pageKindOf } from "./page-kind";
+import { recordingFetch, type Exchange, type Recording } from "./recorder";
 import { injectSettingsEntry } from "./settings-entry";
 import { BxExposed } from "@utils/bx-exposed";
 import { GhPagesUtils } from "@utils/gh-pages";
@@ -74,6 +75,29 @@ async function trackPageKind() {
     router.subscribe(onState);
 }
 
+function installRecorder() {
+    const exchanges: Exchange[] = [];
+    window.fetch = recordingFetch(window.fetch, exchange => {
+        exchanges.push(exchange);
+        BxLogger.notice('recorder', 'captured', exchange.endpoint, exchange.status);
+    });
+
+    const json = () => JSON.stringify({
+        site: { version: readMeta('web-app-version'), commit: readMeta('web-app-commit') },
+        exchanges,
+    } satisfies Recording, null, 2);
+
+    (window as any).BxRecordings = {
+        json,
+        download() {
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(new Blob([json()], { type: 'application/json' }));
+            link.download = `bxc-recordings-${readMeta('web-app-version')}-${Date.now()}.json`;
+            link.click();
+        },
+    };
+}
+
 async function receiveHandoff(handoff: Handoff) {
     window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
     const result = await importHandoff(handoff, window.localStorage, await LocalDb.getInstance().open());
@@ -94,6 +118,7 @@ export function startPlayXbox() {
     const hooks = new HookRegistry();
     hooks.register('site-version', ['site-version'], readSiteVersion);
     hooks.register('router', ['page-kind'], trackPageKind);
+    hooks.register('recorder', ['debug-export'], installRecorder);
     hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
     hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE, GlobalPref.NATIVE_MKB_FORCED_GAMES], GhPagesUtils.fetchLatestCommit);
     SettingsDialog.unavailableReason = pref => hooks.unavailableReason(pref);
