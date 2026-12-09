@@ -102,11 +102,17 @@ export type InputAndAudioOverrides = {
     nativeMkb: boolean | null,
     touch: boolean,
     mic: boolean,
+    localCoOp: boolean,
 };
 
-export function overrideInputAndAudio(overrides: any, { nativeMkb, touch, mic }: InputAndAudioOverrides) {
+export function overrideInputAndAudio(overrides: any, { nativeMkb, touch, mic, localCoOp }: InputAndAudioOverrides) {
     overrides.inputConfiguration = overrides.inputConfiguration || {};
     overrides.inputConfiguration.enableVibration = true;
+
+    // https://github.com/redphx/better-xcloud/issues/914#issuecomment-4400078173
+    if (localCoOp) {
+        overrides.inputConfiguration.useUnreliableInput = false;
+    }
 
     if (nativeMkb !== null) {
         overrides.inputConfiguration = Object.assign(overrides.inputConfiguration, {

@@ -254,6 +254,7 @@ function streamRequestSettings(): StreamRequestSettings {
         nativeMkb: nativeMkbOverride(),
         touch: TouchController.isEnabled(),
         mic: getGlobalPref(GlobalPref.AUDIO_MIC_ON_PLAYING),
+        localCoOp: getStreamPref(StreamPref.LOCAL_CO_OP_ENABLED),
     };
 }
 
@@ -467,7 +468,7 @@ export function startPlayXbox() {
     hooks.register('territory', [GlobalPref.SERVER_BYPASS_RESTRICTION], () => reportTerritory(territory, bypass));
     hooks.register('ip-territory', [GlobalPref.SERVER_BYPASS_RESTRICTION], () => rewriteIpTerritory(bypass));
     hooks.register('region', [GlobalPref.SERVER_REGION, GlobalPref.SERVER_BYPASS_RESTRICTION], () => installRegionFetch(bypass));
-    hooks.register('stream-requests', [GlobalPref.STREAM_RESOLUTION, GlobalPref.STREAM_PREFERRED_LOCALE, GlobalPref.SERVER_PREFER_IPV6, GlobalPref.AUDIO_MIC_ON_PLAYING, GlobalPref.NATIVE_MKB_MODE, StreamPref.CONTROLLER_POLLING_RATE], installStreamRequests);
+    hooks.register('stream-requests', [GlobalPref.STREAM_RESOLUTION, GlobalPref.STREAM_PREFERRED_LOCALE, GlobalPref.SERVER_PREFER_IPV6, GlobalPref.AUDIO_MIC_ON_PLAYING, GlobalPref.NATIVE_MKB_MODE, StreamPref.CONTROLLER_POLLING_RATE, StreamPref.LOCAL_CO_OP_ENABLED], installStreamRequests);
     hooks.register('request-blocking', [GlobalPref.BLOCK_TRACKING, GlobalPref.BLOCK_FEATURES], installRequestBlocking);
     const touchLayoutIds = Promise.resolve(GhPagesUtils.getTouchControlCustomList());
     hooks.register('catalog-lists', [GlobalPref.NATIVE_MKB_FORCED_GAMES], () => installCatalogLists(touchLayoutIds));

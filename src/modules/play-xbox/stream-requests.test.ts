@@ -20,6 +20,7 @@ const SITE_DEFAULTS: StreamRequestSettings = {
     nativeMkb: null,
     touch: false,
     mic: false,
+    localCoOp: false,
 };
 
 function replaying(exchange: Exchange) {
@@ -115,6 +116,22 @@ describe("configuration response", () => {
                 pollGamepadsIntervalMs: 4,
                 enableMouseInput: false,
                 enableKeyboardInput: false,
+            },
+        });
+    });
+
+    test("with local co-op on, the site's unreliable input is switched off", async () => {
+        const { overrides } = await siteReceives({ localCoOp: true });
+
+        expect(RECORDED_OVERRIDES.inputConfiguration.useUnreliableInput).toBe(true);
+        expect(overrides).toEqual({
+            ...RECORDED_OVERRIDES,
+            inputConfiguration: {
+                ...RECORDED_OVERRIDES.inputConfiguration,
+                enableVibration: true,
+                offloadGamepadInputToWorker: false,
+                pollGamepadsIntervalMs: 4,
+                useUnreliableInput: false,
             },
         });
     });

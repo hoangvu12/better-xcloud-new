@@ -199,12 +199,8 @@ export class XcloudInterceptor {
             nativeMkb: overrideMkb,
             touch: isFullVersion() && TouchController.isEnabled(),
             mic: getGlobalPref(GlobalPref.AUDIO_MIC_ON_PLAYING),
+            localCoOp: getStreamPref(StreamPref.LOCAL_CO_OP_ENABLED),
         });
-
-        // https://github.com/redphx/better-xcloud/issues/914#issuecomment-4400078173
-        if (getStreamPref(StreamPref.LOCAL_CO_OP_ENABLED)) {
-            overrides.inputConfiguration.useUnreliableInput = false;
-        }
 
         obj.clientStreamingConfigOverrides = JSON.stringify(overrides);
 
