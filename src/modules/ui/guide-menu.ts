@@ -7,6 +7,7 @@ import { BxEventBus } from "@/utils/bx-event-bus";
 import { getGlobalPref } from "@/utils/pref-utils";
 import { UiLayout } from "@/enums/pref-values";
 import { GlobalPref } from "@/enums/pref-keys";
+import { homeUrl } from "./ui";
 
 export enum GuideMenuTab {
     HOME = 'home',
@@ -90,7 +91,7 @@ export class GuideMenu {
                     // Close all xCloud's dialogs
                     this.closeGuideMenu();
 
-                    confirm(t('back-to-home-confirm')) && (window.location.href = window.location.href.substring(0, 31));
+                    confirm(t('back-to-home-confirm')) && (window.location.href = homeUrl());
                 },
                 attributes: {
                     'data-state': 'playing',
@@ -163,7 +164,12 @@ export class GuideMenu {
             return false;
         }
 
+        this.injectAfter($target, isPlaying);
+    }
+
+    injectAfter($anchor: HTMLElement, isPlaying: boolean) {
+        const $buttons = this.renderButtons();
         $buttons.dataset.isPlaying = isPlaying.toString();
-        $target.insertAdjacentElement('afterend', $buttons);
+        $anchor.after($buttons);
     }
 }

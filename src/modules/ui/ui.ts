@@ -1,5 +1,8 @@
 import { CE } from "@utils/html";
 
+export function homeUrl() {
+    return window.location.hostname === 'play.xbox.com' ? '/' : window.location.href.substring(0, 31);
+}
 
 export function localRedirect(path: string) {
     const url = window.location.href.substring(0, 31) + path;
