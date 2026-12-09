@@ -96,6 +96,7 @@ const Texts = {
     "controller-shortcuts-xbox-note": "Button to open the Guide menu",
     "controller-vibration": "Controller vibration",
     "copy": "Copy",
+    "copy-settings-to-play-xbox-com": "Copy settings to play.xbox.com",
     "create-shortcut": "Shortcut",
     "custom": "Custom",
     "deadzone-counterweight": "Deadzone counterweight",

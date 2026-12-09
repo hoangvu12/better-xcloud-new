@@ -15,6 +15,8 @@ import { UserAgentProfile } from "@/enums/user-agent";
 import { UserAgent } from "@/utils/user-agent";
 import { BX_FLAGS } from "@/utils/bx-flags";
 import { clearAllData, copyToClipboard } from "@/utils/utils";
+import { buildHandoffUrl } from "@/utils/settings-handoff";
+import { LocalDb } from "@/utils/local-db/local-db";
 import { GlobalPref, StorageKey, StreamPref, type AnyPref } from "@/enums/pref-keys";
 import { SettingElement } from "@/utils/setting-element";
 import type { SettingDefinition, SuggestedSettingProfile } from "@/types/setting-definition";
@@ -370,6 +372,17 @@ export class SettingsDialog extends NavigationDialog {
                     tabindex: 0,
                 }, `❤️ ${t('support-better-xcloud')}`));
             },
+
+            window.location.hostname !== 'play.xbox.com' && ($parent => {
+                $parent.appendChild(createButton({
+                    label: t('copy-settings-to-play-xbox-com'),
+                    style: ButtonStyle.FROSTED | ButtonStyle.FULL_WIDTH | ButtonStyle.FOCUSABLE,
+                    onClick: async () => {
+                        const url = await buildHandoffUrl(window.localStorage, await LocalDb.getInstance().open());
+                        window.open(url, '_blank', 'noopener');
+                    },
+                }));
+            }),
 
             // Clear data
             $parent => {

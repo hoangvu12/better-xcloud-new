@@ -10,6 +10,7 @@ export const enum StorageKey {
     PATCHES_CACHE = 'BetterXcloud.Patches.Cache',
     PATCHES_SIGNATURE = 'BetterXcloud.Patches.Cache.Signature',
     USER_AGENT = 'BetterXcloud.UserAgent',
+    HANDOFF_IMPORTED = 'BetterXcloud.Handoff.Imported',
 
     GH_PAGES_COMMIT_HASH = 'BetterXcloud.GhPages.CommitHash',
     LIST_CUSTOM_TOUCH_LAYOUTS = 'BetterXcloud.GhPages.CustomTouchLayouts',
