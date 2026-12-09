@@ -30,7 +30,7 @@ type XcloudTitleInfo = {
         productId: string;
         xboxTitleId: number;
         supportedInputTypes: InputType[];
-        supportedTabs: any[];
+        supportedTabs?: any[];
         hasNativeTouchSupport: boolean;
         hasTouchSupport: boolean;
         hasFakeTouchSupport: boolean;

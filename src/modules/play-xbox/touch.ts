@@ -12,6 +12,10 @@ const FULL_OPACITY = 100;
 
 let $style: HTMLStyleElement | undefined;
 
+function describeError(e: unknown): string {
+    return e instanceof Error ? e.stack ?? String(e) : String(e);
+}
+
 function setTouchStyle(css: string) {
     $style ??= document.head.appendChild(document.createElement('style'));
     $style.textContent = css;
@@ -33,7 +37,7 @@ function editTitleInfo(original: XcloudTitleInfo): XcloudTitleInfo {
         window.localStorage.setItem(TAK_SETTINGS, seedDefaultOpacity(window.localStorage.getItem(TAK_SETTINGS), String(titleInfo.details.xboxTitleId), opacity / 100));
     }
 
-    BxLogger.notice('touch', takeOver ? 'all-games controller' : 'site controls', titleInfo.titleId, titleInfo.details.xboxTitleId, titleInfo.details.supportedInputTypes, 'tabs', titleInfo.details.supportedTabs.length);
+    BxLogger.notice('touch', takeOver ? 'all-games controller' : 'site controls', titleInfo.titleId, titleInfo.details.xboxTitleId, titleInfo.details.supportedInputTypes, 'tabs', titleInfo.details.supportedTabs?.length ?? 0);
     return titleInfo;
 }
 
@@ -44,7 +48,7 @@ function takeOverTouch(gameStream: TouchGameStream) {
         try {
             return editTitleInfo(original);
         } catch (e) {
-            BxLogger.error('touch', 'title info edit failed, using the site title info', e);
+            BxLogger.error('touch', 'title info edit failed, using the site title info', describeError(e));
             return original;
         }
     });
@@ -57,7 +61,7 @@ function takeOverTouch(gameStream: TouchGameStream) {
                 toasted = layout;
                 showTouchLayoutToast(layout);
             }
-        }).catch(e => BxLogger.error('touch', 'show layout failed', e));
+        }).catch(e => BxLogger.error('touch', 'show layout failed', describeError(e)));
     });
 }
 

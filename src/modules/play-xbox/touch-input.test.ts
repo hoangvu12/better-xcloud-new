@@ -4,8 +4,8 @@ import { seedDefaultOpacity, showTouchLayout, touchTitleInfo, watchCloudConnect,
 
 const ALL: TouchOptions = { mode: TouchControllerMode.ALL, autoOff: false, gamepadConnected: false };
 
-function titleInfo(titleId: string, xboxTitleId: number, supportedInputTypes: string[], supportedTabs: object[] = []) {
-    return { titleId, details: { productId: titleId, xboxTitleId, supportedInputTypes, supportedTabs } } as unknown as XcloudTitleInfo;
+function titleInfo(titleId: string, xboxTitleId: number, supportedInputTypes: string[], supportedTabs?: object[]) {
+    return { titleId, details: { productId: titleId, xboxTitleId, supportedInputTypes, ...supportedTabs && { supportedTabs } } } as unknown as XcloudTitleInfo;
 }
 
 class FakeTakConfig {
