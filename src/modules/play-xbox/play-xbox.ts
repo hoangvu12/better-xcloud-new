@@ -42,6 +42,7 @@ import { DeviceVibrationManager } from "@/modules/device-vibration-manager";
 import { showGamepadToast } from "@utils/gamepad";
 import { filterGamepads, scaleHaptics } from "./gamepads";
 import { installMkb } from "./mkb";
+import { registerBrowseUi } from "./browse-ui";
 
 const TIMEOUT_AFTER_LOAD_MS = 10_000;
 const HYDRATION_POLL_MS = 100;
@@ -455,6 +456,7 @@ export function startPlayXbox() {
     hooks.register('catalog-lists', [GlobalPref.NATIVE_MKB_FORCED_GAMES], () => installCatalogLists(touchLayoutIds));
     hooks.register('remote-play', [GlobalPref.REMOTE_PLAY_STREAM_RESOLUTION, GlobalPref.REMOTE_PLAY_PREFER_IPV6], installRemotePlay);
     hooks.register('touch-layout-list', [GlobalPref.TOUCH_CONTROLLER_MODE], async () => { await touchLayoutIds; });
+    registerBrowseUi(hooks, appState, touchLayoutIds);
     hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
     hooks.register('stream-video', STREAM_VIDEO_PREFS, installStreamVideo);
     hooks.register('splash-video', [GlobalPref.UI_SKIP_SPLASH_VIDEO], installSplashSkip);
