@@ -17,7 +17,7 @@ import { GlobalPref, StreamPref } from "@/enums/pref-keys";
 import { TouchController } from "@modules/touch-controller";
 import { streamRequestFetch, type StreamRequestSettings } from "./stream-requests";
 import { SettingsDialog } from "@/modules/ui/dialog/settings-dialog";
-import { CodecProfile, NativeMkbMode } from "@/enums/pref-values";
+import { CodecProfile } from "@/enums/pref-values";
 import { GamePassCloudGallery } from "@/enums/game-pass-gallery";
 import { blockingFetch, blockingSendBeacon, blockList, blockXhr } from "./request-blocking";
 import { siglFetch } from "./catalog-lists";
@@ -40,13 +40,14 @@ import { ControllerShortcut } from "@/modules/controller-shortcut";
 import { DeviceVibrationManager } from "@/modules/device-vibration-manager";
 import { showGamepadToast } from "@utils/gamepad";
 import { filterGamepads, scaleHaptics } from "./gamepads";
-import { installMkb } from "./mkb";
+import { installMkb, nativeMkbPrefs } from "./mkb";
 import { registerBrowseUi } from "./browse-ui";
 import { installStreamUi } from "./stream-ui";
 import { installGuide } from "./guide";
 import { skipPostStreamFeedback } from "./feedback-dialog";
 import { registerStreamEngineHooks } from "./stream-engine-hooks";
 import { installTouch } from "./touch";
+import { nativeMkbGames, nativeMkbOverride } from "./stream-input";
 
 const TIMEOUT_AFTER_LOAD_MS = 10_000;
 const HYDRATION_POLL_MS = 100;
@@ -235,23 +236,13 @@ function installRegionFetch(bypass: string) {
     }));
 }
 
-function nativeMkbOverride(): boolean | null {
-    const mode = getGlobalPref(GlobalPref.NATIVE_MKB_MODE);
-    if (mode !== NativeMkbMode.DEFAULT) {
-        return mode === NativeMkbMode.ON;
-    }
-
-    const productId = STATES.currentStream.titleInfo?.details.productId;
-    return productId && getGlobalPref(GlobalPref.NATIVE_MKB_FORCED_GAMES).includes(productId) ? true : null;
-}
-
 function streamRequestSettings(): StreamRequestSettings {
     return {
         resolution: getGlobalPref(GlobalPref.STREAM_RESOLUTION),
         locale: getGlobalPref(GlobalPref.STREAM_PREFERRED_LOCALE),
         preferIpv6: getGlobalPref(GlobalPref.SERVER_PREFER_IPV6),
         pollGamepadsIntervalMs: getStreamPref(StreamPref.CONTROLLER_POLLING_RATE),
-        nativeMkb: nativeMkbOverride(),
+        nativeMkb: nativeMkbOverride(STATES.currentStream.titleInfo?.details.productId, nativeMkbPrefs()),
         touch: TouchController.isEnabled(),
         mic: getGlobalPref(GlobalPref.AUDIO_MIC_ON_PLAYING),
         localCoOp: getStreamPref(StreamPref.LOCAL_CO_OP_ENABLED),
@@ -412,11 +403,10 @@ function installControllerToasts() {
     }
 }
 
-function installCatalogLists(touchLayoutIds: Promise<string[]>) {
-    const forcedNativeMkb = getGlobalPref(GlobalPref.NATIVE_MKB_MODE) === NativeMkbMode.OFF ? [] : getGlobalPref(GlobalPref.NATIVE_MKB_FORCED_GAMES);
+function installCatalogLists(touchLayoutIds: string[]) {
     wrapFetch(window, inner => siglFetch(inner, {
-        [GamePassCloudGallery.TOUCH]: touchLayoutIds,
-        [GamePassCloudGallery.CLOUD_MOUSE_AND_KEYBOARD]: Promise.resolve(forcedNativeMkb),
+        [GamePassCloudGallery.TOUCH]: Promise.resolve(touchLayoutIds),
+        [GamePassCloudGallery.CLOUD_MOUSE_AND_KEYBOARD]: Promise.resolve(nativeMkbGames(nativeMkbPrefs())),
     }));
 }
 
@@ -465,10 +455,9 @@ export function startPlayXbox() {
     hooks.register('region', [GlobalPref.SERVER_REGION, GlobalPref.SERVER_BYPASS_RESTRICTION], () => installRegionFetch(bypass));
     hooks.register('stream-requests', [GlobalPref.STREAM_RESOLUTION, GlobalPref.STREAM_PREFERRED_LOCALE, GlobalPref.SERVER_PREFER_IPV6, GlobalPref.AUDIO_MIC_ON_PLAYING, GlobalPref.NATIVE_MKB_MODE, StreamPref.CONTROLLER_POLLING_RATE, StreamPref.LOCAL_CO_OP_ENABLED], installStreamRequests);
     hooks.register('request-blocking', [GlobalPref.BLOCK_TRACKING, GlobalPref.BLOCK_FEATURES], installRequestBlocking);
-    const touchLayoutIds = Promise.resolve(GhPagesUtils.getTouchControlCustomList());
+    const touchLayoutIds = GhPagesUtils.getTouchControlCustomList();
     hooks.register('catalog-lists', [GlobalPref.NATIVE_MKB_FORCED_GAMES], () => installCatalogLists(touchLayoutIds));
     hooks.register('remote-play', [GlobalPref.REMOTE_PLAY_STREAM_RESOLUTION, GlobalPref.REMOTE_PLAY_PREFER_IPV6], installRemotePlay);
-    hooks.register('touch-layout-list', [GlobalPref.TOUCH_CONTROLLER_MODE], async () => { await touchLayoutIds; });
     registerBrowseUi(hooks, appState, touchLayoutIds);
     hooks.register('touch', [GlobalPref.TOUCH_CONTROLLER_MODE, GlobalPref.TOUCH_CONTROLLER_AUTO_OFF, GlobalPref.TOUCH_CONTROLLER_DEFAULT_OPACITY, GlobalPref.TOUCH_CONTROLLER_STYLE_STANDARD, GlobalPref.TOUCH_CONTROLLER_STYLE_CUSTOM], () => installTouch(appState));
     hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);

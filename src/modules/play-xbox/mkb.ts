@@ -8,7 +8,11 @@ import { BxLogger } from "@utils/bx-logger";
 import { getGlobalPref } from "@utils/pref-utils";
 import { StreamSettings } from "@utils/stream-settings";
 import type { AppState, StreamSession } from "./app-state";
-import { applyNativeMkbMode, watchInputFocus } from "./stream-input";
+import { applyNativeMkbMode, watchInputFocus, type NativeMkbPrefs } from "./stream-input";
+
+export function nativeMkbPrefs(): NativeMkbPrefs {
+    return { mode: getGlobalPref(GlobalPref.NATIVE_MKB_MODE), forcedGames: getGlobalPref(GlobalPref.NATIVE_MKB_FORCED_GAMES) };
+}
 
 function setInputFocus(focused: boolean) {
     StreamSettings.settings.xCloudPollingMode = focused ? 'none' : 'all';
@@ -40,16 +44,14 @@ function stopInput() {
 }
 
 export function installMkb(appState: AppState) {
-    const mode = getGlobalPref(GlobalPref.NATIVE_MKB_MODE);
-    const forcedGames = getGlobalPref(GlobalPref.NATIVE_MKB_FORCED_GAMES);
+    const prefs = nativeMkbPrefs();
     appState.subscribe('titleInfo', titleInfo => {
         if (titleInfo) {
-            applyNativeMkbMode(titleInfo, mode, forcedGames);
+            applyNativeMkbMode(titleInfo, prefs);
             BxLogger.notice('mkb', 'title inputs', titleInfo.details.productId, titleInfo.details.supportedInputTypes);
         }
     });
 
-    window.BX_STREAM_SETTINGS = StreamSettings.settings;
     appState.subscribe('streamSession', session => session && watchInputFocus(session, setInputFocus));
 
     BxEventBus.Stream.on('state.playing', () => {
