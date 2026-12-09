@@ -11,3 +11,8 @@ Default five-role vocabulary (needs-triage, needs-info, ready-for-agent, ready-f
 ### Domain docs
 
 Single-context: `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Development
+
+- Tests: `bun test`.
+- Live checks on play.xbox.com: `bun run dev [--checkout <path>]` serves a fresh build to the Tampermonkey dev loader. See `docs/dev-loader.md`.

@@ -8,6 +8,7 @@ const enum TextColor {
 
 export class BxLogger {
     static info = (tag: string, ...args: any[]) => BX_FLAGS.Debug && BxLogger.log(TextColor.INFO, tag, ...args);
+    static notice = (tag: string, ...args: any[]) => BxLogger.log(TextColor.INFO, tag, ...args);
     static warning = (tag: string, ...args: any[]) => BX_FLAGS.Debug && BxLogger.log(TextColor.WARNING, tag, ...args);
     static error = (tag: string, ...args: any[]) => BxLogger.log(TextColor.ERROR, tag, ...args);
 

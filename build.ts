@@ -159,7 +159,7 @@ async function buildPatches() {
     const files = await readdir(inputDir);
     const tsFiles = files.filter(file => file.endsWith('.ts'));
 
-    tsFiles.forEach(async file => {
+    await Promise.all(tsFiles.map(async file => {
         // You can perform any operation with each TypeScript file
         console.log(`Building patch: ${file}`);
         const filePath = `${inputDir}/${file}`;
@@ -189,11 +189,11 @@ async function buildPatches() {
         // Save
         await Bun.write(outputFile, code);
         console.log(`Patch built successfully: ${file}`)
-      });
+    }));
 }
 
-async function build(target: BuildTarget, params: { version: string, variant: BuildVariant, pretty: boolean, meta: boolean }, config: any={}) {
-    const { version, variant, pretty, meta } = params;
+async function build(target: BuildTarget, params: { version: string, variant: BuildVariant, pretty: boolean, meta: boolean, outdir: string }, config: any={}) {
+    const { version, variant, pretty, meta, outdir: outDir } = params;
 
     console.log('-- Target:', target);
     const startTime = performance.now();
@@ -213,8 +213,6 @@ async function build(target: BuildTarget, params: { version: string, variant: Bu
     }
     outputScriptName += '.user.js';
     outputMetaName += '.meta.js';
-
-    const outDir = './dist';
 
     await buildPatches();
 
@@ -297,6 +295,11 @@ const { values, positionals } = parseArgs({
             type: 'boolean',
             default: false,
         },
+
+        outdir: {
+            type: 'string',
+            default: './dist',
+        },
     },
     strict: true,
     allowPositionals: true,
@@ -306,6 +309,7 @@ const { values, positionals } = parseArgs({
         variant: BuildVariant,
         pretty: boolean,
         meta: boolean,
+        outdir: string,
     },
     positionals: string[],
 };

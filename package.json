@@ -9,6 +9,9 @@
   "bin": {
     "build": "build.ts"
   },
+  "scripts": {
+    "dev": "bun scripts/dev-server.ts"
+  },
   "devDependencies": {
     "@types/bun": "^1.2.21",
     "@types/node": "^24.3.0",
