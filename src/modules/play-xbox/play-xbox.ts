@@ -5,6 +5,7 @@ import { HookRegistry } from "./hook-registry";
 import { pageKindOf } from "./page-kind";
 import { recordingFetch, type Exchange, type Recording } from "./recorder";
 import { regionFetch } from "./region";
+import { remotePlayFetch } from "./remote-play";
 import { rewriteSsrTerritory, rewriteStoredTerritory, syncTerritory, type TerritorySync } from "./territory";
 import { getGlobalPref } from "@utils/pref-utils";
 import { STATES } from "@utils/global";
@@ -23,7 +24,6 @@ import { wrapFetch } from "./fetch-chain";
 import { BxEventBus } from "@utils/bx-event-bus";
 import { AppState, type AppObjects, type DataRouter, type RuntimeEnvironment } from "./app-state";
 import { findRuntimeEnvironment } from "./react-internals";
-import { remotePlayFetch } from "./remote-play";
 
 const TIMEOUT_AFTER_LOAD_MS = 10_000;
 const HYDRATION_POLL_MS = 100;
@@ -185,13 +185,6 @@ function installRegionFetch(bypass: string) {
     }));
 }
 
-function installRemotePlay() {
-    wrapFetch(window, inner => remotePlayFetch(inner, () => ({
-        resolution: getGlobalPref(GlobalPref.REMOTE_PLAY_STREAM_RESOLUTION),
-        preferIpv6: getGlobalPref(GlobalPref.REMOTE_PLAY_PREFER_IPV6),
-    }), (endpoint, rewritten) => BxLogger.notice('remote-play', endpoint, rewritten)));
-}
-
 function installRequestBlocking() {
     const blockOf = blockList({ tracking: getGlobalPref(GlobalPref.BLOCK_TRACKING), features: getGlobalPref(GlobalPref.BLOCK_FEATURES) });
     wrapFetch(window, inner => blockingFetch(inner, blockOf, url => BxLogger.notice('block', 'fetch', url)));
@@ -210,6 +203,13 @@ function installCatalogLists(touchLayoutIds: Promise<string[]>) {
         [GamePassCloudGallery.TOUCH]: touchLayoutIds,
         [GamePassCloudGallery.CLOUD_MOUSE_AND_KEYBOARD]: Promise.resolve(forcedNativeMkb),
     }));
+}
+
+function installRemotePlay() {
+    wrapFetch(window, inner => remotePlayFetch(inner, () => ({
+        resolution: getGlobalPref(GlobalPref.REMOTE_PLAY_STREAM_RESOLUTION),
+        preferIpv6: getGlobalPref(GlobalPref.REMOTE_PLAY_PREFER_IPV6),
+    }), (endpoint, rewritten) => BxLogger.notice('remote-play', endpoint, rewritten)));
 }
 
 async function receiveHandoff(handoff: Handoff) {
@@ -248,10 +248,10 @@ export function startPlayXbox() {
     hooks.register('territory', [GlobalPref.SERVER_BYPASS_RESTRICTION], () => reportTerritory(territory, bypass));
     hooks.register('ip-territory', [GlobalPref.SERVER_BYPASS_RESTRICTION], () => rewriteIpTerritory(bypass));
     hooks.register('region', [GlobalPref.SERVER_REGION, GlobalPref.SERVER_BYPASS_RESTRICTION], () => installRegionFetch(bypass));
-    hooks.register('remote-play', [GlobalPref.REMOTE_PLAY_STREAM_RESOLUTION, GlobalPref.REMOTE_PLAY_PREFER_IPV6], installRemotePlay);
     hooks.register('request-blocking', [GlobalPref.BLOCK_TRACKING, GlobalPref.BLOCK_FEATURES], installRequestBlocking);
     const touchLayoutIds = fetchTouchLayoutIds();
     hooks.register('catalog-lists', [GlobalPref.NATIVE_MKB_FORCED_GAMES], () => installCatalogLists(touchLayoutIds));
+    hooks.register('remote-play', [GlobalPref.REMOTE_PLAY_STREAM_RESOLUTION, GlobalPref.REMOTE_PLAY_PREFER_IPV6], installRemotePlay);
     hooks.register('touch-layout-list', [GlobalPref.TOUCH_CONTROLLER_MODE], async () => { await touchLayoutIds; });
     hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
     hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE, GlobalPref.NATIVE_MKB_FORCED_GAMES], GhPagesUtils.fetchLatestCommit);
