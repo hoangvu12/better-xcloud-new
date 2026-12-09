@@ -14,13 +14,25 @@ import { BxExposed } from "@utils/bx-exposed";
 import { GhPagesUtils } from "@utils/gh-pages";
 import { GlobalPref } from "@/enums/pref-keys";
 import { SettingsDialog } from "@/modules/ui/dialog/settings-dialog";
+import { NATIVE_FETCH } from "@utils/bx-flags";
+import { NativeMkbMode } from "@/enums/pref-values";
+import { GamePassCloudGallery } from "@/enums/game-pass-gallery";
+import { blockingFetch, blockingSendBeacon, blockList, blockXhr } from "./request-blocking";
+import { siglFetch } from "./catalog-lists";
+import { wrapFetch } from "./fetch-chain";
+import { BxEventBus } from "@utils/bx-event-bus";
+import { AppState, type AppObjects, type DataRouter, type RuntimeEnvironment } from "./app-state";
+import { findRuntimeEnvironment } from "./react-internals";
 
-const ROUTER_TIMEOUT_AFTER_LOAD_MS = 10_000;
+const TIMEOUT_AFTER_LOAD_MS = 10_000;
+const HYDRATION_POLL_MS = 100;
+const APP_OBJECTS: Array<keyof AppObjects> = ['router', 'queryClient', 'settings', 'gameStream', 'streamSession', 'inputChannel', 'peerConnection', 'xboxTitleId', 'titleInfo'];
 
-type DataRouter = {
-    state: { location: { pathname: string } },
-    subscribe(listener: (state: DataRouter['state']) => void): () => void,
-};
+function rejectAfterLoad(reject: (reason: Error) => void, message: string) {
+    window.addEventListener('load', () => {
+        window.setTimeout(() => reject(new Error(`${message} ${TIMEOUT_AFTER_LOAD_MS} ms after load`)), TIMEOUT_AFTER_LOAD_MS);
+    }, { once: true });
+}
 
 function domContentLoaded(): Promise<void> {
     if (document.readyState !== 'loading') {
@@ -60,14 +72,28 @@ function captureDataRouter(): Promise<DataRouter> {
             },
         });
 
-        window.addEventListener('load', () => {
-            window.setTimeout(() => reject(new Error(`window.${KEY} not set ${ROUTER_TIMEOUT_AFTER_LOAD_MS} ms after load`)), ROUTER_TIMEOUT_AFTER_LOAD_MS);
-        }, { once: true });
+        rejectAfterLoad(reject, `window.${KEY} not set`);
     });
 }
 
-async function trackPageKind() {
-    const router = await captureDataRouter();
+function hydratedRuntimeEnvironment(): Promise<RuntimeEnvironment> {
+    return new Promise((resolve, reject) => {
+        const poll = window.setInterval(() => {
+            const environment = findRuntimeEnvironment(document.documentElement);
+            if (environment) {
+                window.clearInterval(poll);
+                resolve(environment);
+            }
+        }, HYDRATION_POLL_MS);
+
+        rejectAfterLoad(error => {
+            window.clearInterval(poll);
+            reject(error);
+        }, 'runtime environment not found in the React tree');
+    });
+}
+
+function trackPageKind(router: DataRouter) {
     let lastPathname: string | null = null;
     const onState = ({ location: { pathname } }: DataRouter['state']) => {
         if (pathname !== lastPathname) {
@@ -80,12 +106,39 @@ async function trackPageKind() {
     router.subscribe(onState);
 }
 
+async function attachRouter(appState: AppState) {
+    const router = await captureDataRouter();
+    appState.attach({ router });
+    trackPageKind(router);
+}
+
+async function attachRuntimeEnvironment(appState: AppState) {
+    appState.attach({ environment: await hydratedRuntimeEnvironment() });
+}
+
+function exposeAppState(appState: AppState) {
+    window.BX_EXPOSED.appState = appState;
+    for (const name of APP_OBJECTS) {
+        appState.subscribe(name, (value, previous) => {
+            BxLogger.notice('app-state', name, value === undefined ? 'gone' : previous === undefined ? 'resolved' : 'changed', value);
+        });
+    }
+
+    appState.subscribe('inputChannel', inputChannel => window.BX_EXPOSED.inputChannel = inputChannel);
+    appState.subscribe('streamSession', streamSession => window.BX_EXPOSED.streamSession = streamSession);
+    appState.subscribe('titleInfo', titleInfo => STATES.currentStream.titleInfo = titleInfo);
+    appState.subscribe('xboxTitleId', xboxTitleId => {
+        STATES.currentStream.xboxTitleId = xboxTitleId;
+        BxEventBus.Stream.emit('xboxTitleId.changed', { id: xboxTitleId ?? -1 });
+    });
+}
+
 function installRecorder() {
     const exchanges: Exchange[] = [];
-    window.fetch = recordingFetch(window.fetch, exchange => {
+    wrapFetch(window, inner => recordingFetch(inner, exchange => {
         exchanges.push(exchange);
         BxLogger.notice('recorder', 'captured', exchange.endpoint, exchange.status);
-    });
+    }));
 
     const json = () => JSON.stringify({
         site: { version: readMeta('web-app-version'), commit: readMeta('web-app-commit') },
@@ -125,10 +178,30 @@ function installRegionFetch(bypass: string) {
     const preferredRegion = getGlobalPref(GlobalPref.SERVER_REGION);
     BxLogger.notice('region', 'bypass', bypassIp ?? 'off', 'preferred', preferredRegion);
 
-    window.fetch = regionFetch(window.fetch, { bypassIp, preferredRegion, ipTerritory: bypassIp && bypass.toUpperCase() }, regions => {
+    wrapFetch(window, inner => regionFetch(inner, { bypassIp, preferredRegion, ipTerritory: bypassIp && bypass.toUpperCase() }, regions => {
         STATES.serverRegions = regions;
         BxLogger.notice('region', 'servers', Object.keys(regions).join(', '), 'stream region', preferredRegion in regions ? preferredRegion : 'server default');
-    });
+    }));
+}
+
+function installRequestBlocking() {
+    const blockOf = blockList({ tracking: getGlobalPref(GlobalPref.BLOCK_TRACKING), features: getGlobalPref(GlobalPref.BLOCK_FEATURES) });
+    wrapFetch(window, inner => blockingFetch(inner, blockOf, url => BxLogger.notice('block', 'fetch', url)));
+    blockXhr(XMLHttpRequest.prototype, blockOf, url => BxLogger.notice('block', 'xhr', url));
+    navigator.sendBeacon = blockingSendBeacon(navigator.sendBeacon.bind(navigator), blockOf, url => BxLogger.notice('block', 'beacon', url));
+}
+
+async function fetchTouchLayoutIds(): Promise<string[]> {
+    const response = await NATIVE_FETCH(GhPagesUtils.getUrl('touch-layouts/ids.json'));
+    return response.json();
+}
+
+function installCatalogLists(touchLayoutIds: Promise<string[]>) {
+    const forcedNativeMkb = getGlobalPref(GlobalPref.NATIVE_MKB_MODE) === NativeMkbMode.OFF ? [] : getGlobalPref(GlobalPref.NATIVE_MKB_FORCED_GAMES);
+    wrapFetch(window, inner => siglFetch(inner, {
+        [GamePassCloudGallery.TOUCH]: touchLayoutIds,
+        [GamePassCloudGallery.CLOUD_MOUSE_AND_KEYBOARD]: Promise.resolve(forcedNativeMkb),
+    }));
 }
 
 async function receiveHandoff(handoff: Handoff) {
@@ -156,14 +229,21 @@ export function startPlayXbox() {
     }
 
     window.BX_EXPOSED = BxExposed;
+    const appState = new AppState();
+    exposeAppState(appState);
 
     const hooks = new HookRegistry();
     hooks.register('site-version', ['site-version'], readSiteVersion);
-    hooks.register('router', ['page-kind'], trackPageKind);
+    hooks.register('router', ['page-kind'], () => attachRouter(appState));
+    hooks.register('app-state', ['app-state'], () => attachRuntimeEnvironment(appState));
     hooks.register('recorder', ['debug-export'], installRecorder);
     hooks.register('territory', [GlobalPref.SERVER_BYPASS_RESTRICTION], () => reportTerritory(territory, bypass));
     hooks.register('ip-territory', [GlobalPref.SERVER_BYPASS_RESTRICTION], () => rewriteIpTerritory(bypass));
     hooks.register('region', [GlobalPref.SERVER_REGION, GlobalPref.SERVER_BYPASS_RESTRICTION], () => installRegionFetch(bypass));
+    hooks.register('request-blocking', [GlobalPref.BLOCK_TRACKING, GlobalPref.BLOCK_FEATURES], installRequestBlocking);
+    const touchLayoutIds = fetchTouchLayoutIds();
+    hooks.register('catalog-lists', [GlobalPref.NATIVE_MKB_FORCED_GAMES], () => installCatalogLists(touchLayoutIds));
+    hooks.register('touch-layout-list', [GlobalPref.TOUCH_CONTROLLER_MODE], async () => { await touchLayoutIds; });
     hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
     hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE, GlobalPref.NATIVE_MKB_FORCED_GAMES], GhPagesUtils.fetchLatestCommit);
     SettingsDialog.unavailableReason = pref => hooks.unavailableReason(pref);

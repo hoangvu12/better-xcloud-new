@@ -6,6 +6,7 @@ import type { BxEvent } from "@/utils/bx-event";
 import type { BxEventBus } from "@/utils/bx-event-bus";
 import type { BxLogger } from "@/utils/bx-logger";
 import type { XcloudInputChannel } from "@/utils/gamepad";
+import type { AppState } from "@/modules/play-xbox/app-state";
 
 export {};
 
@@ -45,6 +46,7 @@ declare global {
             inputChannel: XcloudInputChannel | undefined;
             streamSession: any;
             touchLayoutManager: any;
+            appState: AppState;
         }>;
 
         BX_STREAM_SETTINGS: StreamSettingsData;
