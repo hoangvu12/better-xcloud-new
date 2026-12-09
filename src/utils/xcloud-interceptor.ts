@@ -9,43 +9,13 @@ import { STATES } from "./global";
 import { generateMsDeviceInfo, getOsNameFromResolution, patchIceCandidates } from "./network";
 import { getPreferredServerRegion } from "./region";
 import { BypassServerIps } from "@/enums/bypass-servers";
+import { SERVER_EXTRA_INFO } from "@/enums/server-regions";
 import { GlobalPref, StreamPref } from "@/enums/pref-keys";
 import { NativeMkbMode, TouchControllerMode } from "@/enums/pref-values";
 import { BxEventBus } from "./bx-event-bus";
 import { getGlobalPref, getStreamPref } from "./pref-utils";
 
 export class XcloudInterceptor {
-    private static readonly SERVER_EXTRA_INFO: Record<string, [string, string, ServerContinent]> = {
-        // North America
-        EASTUS: ['🇺🇸', 'East US', 'america-north'],
-        EASTUS2: ['🇺🇸', 'East US 2', 'america-north'],
-        NORTHCENTRALUS: ['🇺🇸', 'North Central US', 'america-north'],
-        SOUTHCENTRALUS: ['🇺🇸', 'South Central US', 'america-north'],
-        WESTUS: ['🇺🇸', 'West US', 'america-north'],
-        WESTUS2: ['🇺🇸', 'West US 2', 'america-north'],
-        WESTUS3: ['🇺🇸', 'West US 3', 'america-north'],
-        MEXICOCENTRAL: ['🇲🇽', 'Mexico Central', 'america-north'],
-
-        // South America
-        BRAZILSOUTH: ['🇧🇷', 'Brazil South', 'america-south'],
-        CHILECENTRAL: ['🇨🇱', 'Chile Central', 'america-south'],
-
-        // Asia
-        JAPANEAST: ['🇯🇵', 'Japan East', 'asia'],
-        KOREACENTRAL: ['🇰🇷', 'Korea Central', 'asia'],
-        CENTRALINDIA: ['🇮🇳', 'Central India', 'asia'],
-        SOUTHINDIA: ['🇮🇳', 'South India', 'asia'],
-
-        // Australia
-        AUSTRALIAEAST: ['🇦🇺', 'Australia East', 'australia'],
-        AUSTRALIASOUTHEAST: ['🇦🇺', 'Australia South East', 'australia'],
-
-        // Europe
-        SWEDENCENTRAL: ['🇸🇪', 'Sweden Central', 'europe'],
-        UKSOUTH: ['🇬🇧', 'UK South', 'europe'],
-        WESTEUROPE: ['🇳🇱', 'West Europe', 'europe'],
-    };
-
     private static async handleLogin(request: RequestInfo | URL, init?: RequestInit) {
         const bypassServer = getGlobalPref(GlobalPref.SERVER_BYPASS_RESTRICTION);
         if (bypassServer !== 'off') {
@@ -75,7 +45,7 @@ export class XcloudInterceptor {
 
         // Get server list
         const serverRegex = /\/\/(\w+)\./;
-        const serverExtra = XcloudInterceptor.SERVER_EXTRA_INFO;
+        const serverExtra = SERVER_EXTRA_INFO;
         const serverOrder = Object.keys(serverExtra);
 
         let region: ServerRegion;

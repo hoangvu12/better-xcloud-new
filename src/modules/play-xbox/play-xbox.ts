@@ -4,6 +4,12 @@ import { importHandoff, readHandoff, type Handoff } from "@utils/settings-handof
 import { HookRegistry } from "./hook-registry";
 import { pageKindOf } from "./page-kind";
 import { recordingFetch, type Exchange, type Recording } from "./recorder";
+import { regionFetch } from "./region";
+import { syncTerritory, type TerritorySync } from "./territory";
+import { getGlobalPref } from "@utils/pref-utils";
+import { STATES } from "@utils/global";
+import { GlobalPref } from "@/enums/pref-keys";
+import { BypassServerIps } from "@/enums/bypass-servers";
 
 const ROUTER_TIMEOUT_AFTER_LOAD_MS = 10_000;
 
@@ -93,6 +99,25 @@ function installRecorder() {
     };
 }
 
+function reportTerritory(territory: TerritorySync, bypass: string) {
+    if (territory === 'stuck') {
+        throw new Error(`territory cookie ${bypass.toUpperCase()} was not kept by the browser`);
+    }
+
+    BxLogger.notice('territory', bypass === 'off' ? 'bypass off' : bypass.toUpperCase());
+}
+
+function installRegionFetch(bypass: string) {
+    const bypassIp = BypassServerIps[bypass as keyof typeof BypassServerIps] ?? null;
+    const preferredRegion = getGlobalPref(GlobalPref.SERVER_REGION);
+    BxLogger.notice('region', 'bypass', bypassIp ?? 'off', 'preferred', preferredRegion);
+
+    window.fetch = regionFetch(window.fetch, { bypassIp, preferredRegion }, regions => {
+        STATES.serverRegions = regions;
+        BxLogger.notice('region', 'servers', Object.keys(regions).join(', '), 'stream region', preferredRegion in regions ? preferredRegion : 'server default');
+    });
+}
+
 async function receiveHandoff(handoff: Handoff) {
     window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
     const result = await importHandoff(handoff, window.localStorage, await LocalDb.getInstance().open());
@@ -103,6 +128,15 @@ async function receiveHandoff(handoff: Handoff) {
 }
 
 export function startPlayXbox() {
+    const bypass = getGlobalPref(GlobalPref.SERVER_BYPASS_RESTRICTION);
+    const territory = syncTerritory(document, window.localStorage, window.sessionStorage, bypass);
+    if (territory === 'reload') {
+        BxLogger.notice('territory', 'reloading for', bypass);
+        window.stop();
+        window.location.reload();
+        return;
+    }
+
     const handoff = readHandoff(window.location.href);
     if (handoff) {
         receiveHandoff(handoff).catch(e => BxLogger.error('handoff', 'failed', e));
@@ -112,6 +146,8 @@ export function startPlayXbox() {
     hooks.register('site-version', ['site-version'], readSiteVersion);
     hooks.register('router', ['page-kind'], trackPageKind);
     hooks.register('recorder', ['debug-export'], installRecorder);
+    hooks.register('territory', [GlobalPref.SERVER_BYPASS_RESTRICTION], () => reportTerritory(territory, bypass));
+    hooks.register('region', [GlobalPref.SERVER_REGION, GlobalPref.SERVER_BYPASS_RESTRICTION], () => installRegionFetch(bypass));
 
     hooks.attachAll().then(statuses => {
         for (const status of statuses) {
