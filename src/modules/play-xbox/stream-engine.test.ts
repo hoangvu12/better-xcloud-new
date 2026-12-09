@@ -275,12 +275,20 @@ describe("setLocalCoOp", () => {
         ]);
     });
 
-    test("a player leaves when their controller disconnects", () => {
+    test("a player leaves when their controller disconnects and sends no more input", () => {
         const sink = new SiteSourceManagedInputSink();
         setLocalCoOp(sink, true);
         connectTwoPads(sink);
+        sink.onGamepadInput('physical', 1, [mapping(0), mapping(1, { A: 1 })], true);
         sink.onGamepadChanged('physical', 1, false);
-        expect(sink.received).toEqual([['changed', 0, true], ['changed', 1, true], ['changed', 1, false]]);
+        sink.onGamepadInput('physical', 2, [mapping(0, { A: 1 })], true);
+        expect(sink.received).toEqual([
+            ['changed', 0, true],
+            ['changed', 1, true],
+            ['input', [{ index: 1, A: 1 }]],
+            ['changed', 1, false],
+            ['input', [{ index: 0, A: 1 }]],
+        ]);
     });
 
     test("disabling restores the merged single player", () => {

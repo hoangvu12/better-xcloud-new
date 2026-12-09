@@ -142,26 +142,18 @@ function videoPayloadOrder(sdp: string): string[] {
     return mediaSection(sdp, 'video')[0].split(' ').slice(3);
 }
 
-function h264PayloadsWithProfile(sdp: string, prefix: string): string[] {
-    return [...sdp.matchAll(/a=fmtp:(\d+).*profile-level-id=([0-9a-f]{6})/g)]
-        .filter(([, , profile]) => profile.startsWith(prefix))
-        .map(([, payload]) => payload);
-}
+const LOW_PROFILE_ORDER = ['102', '104', '96', '97', '98', '99', '100', '101', '103', '105', '106', '107', '108', '109', '127', '125', '39', '40', '45', '46', '112', '113', '116', '117', '118'];
 
-describe("SDP rewriting of a Chrome CHROME_OFFER for the site's transceivers", () => {
-    test.each<[CodecProfile, string]>([
-        [CodecProfile.HIGH, '4d'],
-        [CodecProfile.NORMAL, '42e'],
-        [CodecProfile.LOW, '420'],
-    ])("codec profile %s puts H.264 profile-level-id %s* first in the video payload order", (codec, prefix) => {
-        const original = videoPayloadOrder(CHROME_OFFER);
-        const preferred = h264PayloadsWithProfile(CHROME_OFFER, prefix);
-        expect(preferred.length).toBeGreaterThan(0);
-
+describe("SDP rewriting of a Chrome offer for the site's transceivers", () => {
+    test.each<[CodecProfile, string, string[]]>([
+        [CodecProfile.HIGH, '4d001f', ['127', '39', '96', '97', '98', '99', '100', '101', '102', '103', '104', '105', '106', '107', '108', '109', '125', '40', '45', '46', '112', '113', '116', '117', '118']],
+        [CodecProfile.NORMAL, '42e01f', ['106', '108', '96', '97', '98', '99', '100', '101', '102', '103', '104', '105', '107', '109', '127', '125', '39', '40', '45', '46', '112', '113', '116', '117', '118']],
+        [CodecProfile.LOW, '42001f', LOW_PROFILE_ORDER],
+    ])("codec profile %s puts the H.264 %s payloads first in the video payload order", (codec, _, order) => {
         const { type, sdp } = setLocalOffer(CHROME_OFFER, { codec, maxVideoBitrateKbps: null });
 
         expect(type).toBe('offer');
-        expect(videoPayloadOrder(sdp!)).toEqual([...preferred, ...original.filter(payload => !preferred.includes(payload))]);
+        expect(videoPayloadOrder(sdp!)).toEqual(order);
     });
 
     test("the bitrate cap becomes a b=AS line in the video section only", () => {
@@ -175,7 +167,7 @@ describe("SDP rewriting of a Chrome CHROME_OFFER for the site's transceivers", (
     test("codec profile and bitrate cap apply together", () => {
         const { sdp } = setLocalOffer(CHROME_OFFER, { codec: CodecProfile.LOW, maxVideoBitrateKbps: 2048 });
 
-        expect(videoPayloadOrder(sdp!).slice(0, h264PayloadsWithProfile(CHROME_OFFER, '420').length)).toEqual(h264PayloadsWithProfile(CHROME_OFFER, '420'));
+        expect(videoPayloadOrder(sdp!)).toEqual(LOW_PROFILE_ORDER);
         expect(mediaSection(sdp!, 'video')).toContain('b=AS:2048');
     });
 

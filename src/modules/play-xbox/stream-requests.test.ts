@@ -205,7 +205,9 @@ describe("other requests", () => {
 
         const response = await streamRequestFetch(native, () => ({ ...SITE_DEFAULTS, resolution: '1080p' as StreamResolution, preferIpv6: true, mic: true }), endpoint => rewrites.push(endpoint))(request);
 
-        expect(passed).toEqual([[request, undefined]]);
+        expect(passed).toHaveLength(1);
+        expect(passed[0][0]).toBe(request);
+        expect(passed[0][1]).toBeUndefined();
         expect(request.bodyUsed).toBe(false);
         expect(await response.text()).toBe('{"exchangeResponse":"[]"}');
         expect(rewrites).toEqual([]);
