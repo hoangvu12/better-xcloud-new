@@ -423,7 +423,9 @@ function startXboxCom() {
 
 
     function main() {
-        GhPagesUtils.fetchLatestCommit();
+        GhPagesUtils.fetchLatestCommit().catch(error => {
+            BxLogger.error('GhPagesUtils', 'Error fetching the latest commit:', error);
+        });
 
         if (isFullVersion()) {
             if (getGlobalPref(GlobalPref.NATIVE_MKB_MODE) !== NativeMkbMode.OFF) {

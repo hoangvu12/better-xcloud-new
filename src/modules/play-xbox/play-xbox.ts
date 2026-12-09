@@ -1,6 +1,11 @@
 import { BxLogger } from "@utils/bx-logger";
 import { HookRegistry } from "./hook-registry";
 import { pageKindOf } from "./page-kind";
+import { injectSettingsEntry } from "./settings-entry";
+import { BxExposed } from "@utils/bx-exposed";
+import { GhPagesUtils } from "@utils/gh-pages";
+import { GlobalPref } from "@/enums/pref-keys";
+import { SettingsDialog } from "@/modules/ui/dialog/settings-dialog";
 
 const ROUTER_TIMEOUT_AFTER_LOAD_MS = 10_000;
 
@@ -68,9 +73,14 @@ async function trackPageKind() {
 }
 
 export function startPlayXbox() {
+    window.BX_EXPOSED = BxExposed;
+
     const hooks = new HookRegistry();
     hooks.register('site-version', ['site-version'], readSiteVersion);
     hooks.register('router', ['page-kind'], trackPageKind);
+    hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
+    hooks.register('gh-pages', [GlobalPref.SCRIPT_LOCALE, GlobalPref.NATIVE_MKB_FORCED_GAMES], GhPagesUtils.fetchLatestCommit);
+    SettingsDialog.unavailableReason = pref => hooks.unavailableReason(pref);
 
     hooks.attachAll().then(statuses => {
         for (const status of statuses) {
