@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { StreamResolution } from "@/enums/pref-values";
 import type { Exchange } from "./recorder";
+import { fakeServer } from "./fake-server";
 import { streamRequestFetch, type StreamRequestSettings } from "./stream-requests";
 import cloudPlay from "./recordings/cloud-play.json";
 import configuration from "./recordings/configuration.json";
@@ -23,18 +24,8 @@ const SITE_DEFAULTS: StreamRequestSettings = {
     localCoOp: false,
 };
 
-function replaying(exchange: Exchange) {
-    const received: Request[] = [];
-    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-        received.push(new Request(input, init));
-        return new Response(exchange.responseBody || null, { status: exchange.status, statusText: 'Recorded', headers: { 'Content-Type': 'application/json', 'MS-CV': 'cv.1' } });
-    }) as typeof globalThis.fetch;
-
-    return { fetch, received };
-}
-
 function send(exchange: Exchange, settings: Partial<StreamRequestSettings>) {
-    const server = replaying(exchange);
+    const server = fakeServer(() => new Response(exchange.responseBody || null, { status: exchange.status, statusText: 'Recorded', headers: { 'Content-Type': 'application/json', 'MS-CV': 'cv.1' } }));
     const response = streamRequestFetch(server.fetch, () => ({ ...SITE_DEFAULTS, ...settings }), () => {})(exchange.url, {
         method: exchange.method,
         headers: exchange.requestHeaders,

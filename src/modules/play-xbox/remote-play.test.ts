@@ -1,43 +1,35 @@
 import { describe, expect, test } from "bun:test";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { StreamResolution } from "@/enums/pref-values";
-import { RECORDINGS_DIR } from "../../../scripts/snapshot/recordings";
-import type { Exchange, Recording } from "./recorder";
+import type { Exchange } from "./recorder";
+import { fakeServer } from "./fake-server";
 import { remotePlayFetch, type RemotePlaySettings } from "./remote-play";
+import cloudPlay from "./recordings/cloud-play.json";
+import configuration from "./recordings/configuration.json";
+import ice from "./recordings/ice.json";
 
 const HOME = 'https://uks.core.gssv-play-prodxhome.xboxlive.com/v5/sessions/home';
 const SESSION = `${HOME}/00000000-0000-0000-0000-000000000000`;
 const CONSOLE_ID = 'F4000000000000AB';
 
-async function recorded(endpoint: string, method: string): Promise<Exchange> {
-    const recording: Recording = JSON.parse(await readFile(join(RECORDINGS_DIR, `${endpoint}.json`), 'utf8'));
-    return recording.exchanges.find(exchange => exchange.method === method && exchange.responseBody)!;
+function recorded(recording: { exchanges: unknown[] }, method: string): Exchange {
+    return (recording.exchanges as Exchange[]).find(exchange => exchange.method === method && exchange.responseBody)!;
 }
 
-async function homePlayRequest() {
-    const cloudPlay = await recorded('cloud-play', 'POST');
-    const body = JSON.parse(cloudPlay.requestBody!);
+const CLOUD_PLAY = recorded(cloudPlay, 'POST');
+const CONFIGURATION = recorded(configuration, 'GET');
+const ICE = recorded(ice, 'GET');
+
+function homePlayRequest() {
+    const body = JSON.parse(CLOUD_PLAY.requestBody!);
     return new Request(`${HOME}/play`, {
         method: 'POST',
-        headers: cloudPlay.requestHeaders,
+        headers: CLOUD_PLAY.requestHeaders,
         body: JSON.stringify({ ...body, titleId: '', serverId: CONSOLE_ID }),
     });
 }
 
-function server(responses: Record<string, string>) {
-    const received: Request[] = [];
-    const fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-        const request = new Request(input, init);
-        received.push(request);
-        return new Response(responses[request.url] ?? '{}', { status: request.url in responses ? 200 : 202 });
-    }) as typeof globalThis.fetch;
-
-    return { fetch, received };
-}
-
 function remotePlay(responses: Record<string, string>, settings: RemotePlaySettings) {
-    const { fetch, received } = server(responses);
+    const { fetch, received } = fakeServer(request => new Response(responses[request.url] ?? '{}', { status: request.url in responses ? 200 : 202 }));
     return { fetch: remotePlayFetch(fetch, () => settings, () => {}), received };
 }
 
@@ -52,7 +44,7 @@ describe("remotePlayFetch", () => {
         [StreamResolution.DIM_1080P_HQ, 'tizen'],
     ])("the home play request carries the %s Remote Play resolution as os %s", async (resolution, osName) => {
         const { fetch, received } = remotePlay({}, { resolution, preferIpv6: false });
-        const original = await homePlayRequest();
+        const original = homePlayRequest();
         const originalBody = await original.clone().json();
 
         await fetch(original);
@@ -68,28 +60,25 @@ describe("remotePlayFetch", () => {
     });
 
     test("cloud stream requests reach the server untouched", async () => {
-        const cloudPlay = await recorded('cloud-play', 'POST');
         const { fetch, received } = remotePlay({}, { resolution: StreamResolution.DIM_720P, preferIpv6: true });
 
-        await fetch(cloudPlay.url, { method: 'POST', headers: cloudPlay.requestHeaders, body: cloudPlay.requestBody });
+        await fetch(CLOUD_PLAY.url, { method: 'POST', headers: CLOUD_PLAY.requestHeaders, body: CLOUD_PLAY.requestBody });
 
-        expect(await received[0].text()).toBe(cloudPlay.requestBody!);
-        expect(received[0].headers.get('x-ms-device-info')).toBe(cloudPlay.requestHeaders['x-ms-device-info']);
+        expect(await received[0].text()).toBe(CLOUD_PLAY.requestBody!);
+        expect(received[0].headers.get('x-ms-device-info')).toBe(CLOUD_PLAY.requestHeaders['x-ms-device-info']);
     });
 
     test.each([
         [false, ['13.104.109.72 1063', '2603:1040:C04:12::C0A8:29 9002']],
         [true, ['2603:1040:C04:12::C0A8:29 9002', '13.104.109.72 1063']],
     ])("with IPv6 preferred %p the site receives the ICE candidates in that order plus the console's own addresses", async (preferIpv6, order) => {
-        const configuration = await recorded('configuration', 'GET');
-        const ice = await recorded('ice', 'GET');
         const { fetch } = remotePlay({
-            [`${SESSION}/configuration`]: configuration.responseBody,
-            [`${SESSION}/ice`]: ice.responseBody,
+            [`${SESSION}/configuration`]: CONFIGURATION.responseBody,
+            [`${SESSION}/ice`]: ICE.responseBody,
         }, { resolution: StreamResolution.DIM_1080P, preferIpv6 });
 
         const configurationResponse = await fetch(`${SESSION}/configuration`, { method: 'GET' });
-        expect(await configurationResponse.text()).toBe(configuration.responseBody);
+        expect(await configurationResponse.text()).toBe(CONFIGURATION.responseBody);
 
         const candidates = await iceCandidates(await fetch(`${SESSION}/ice`, { method: 'GET' }));
         expect(candidates.slice(0, 2).map(candidate => candidate.split(' ').slice(4, 6).join(' '))).toEqual(order);
