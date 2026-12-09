@@ -71,10 +71,29 @@ type SettingTab = {
 
 type SettingTabGroup = 'global' | 'stream' | 'controller' | 'mkb' | 'stats';
 
+function unavailableNote(reason: string) {
+    return `⚠️ ${t('unavailable')}: ${reason}`;
+}
+
 export class SettingsDialog extends NavigationDialog {
     private static instance: SettingsDialog;
     public static getInstance = () => SettingsDialog.instance ?? (SettingsDialog.instance = new SettingsDialog());
     public static unavailableReason: (pref: AnyPref) => string | null = () => null;
+
+    public static showUnavailable() {
+        SettingsDialog.instance?.$container.querySelectorAll<HTMLLabelElement & { prefKey?: AnyPref }>('.bx-settings-row').forEach($row => {
+            const reason = $row.prefKey && SettingsDialog.unavailableReason($row.prefKey);
+            const $label = $row.querySelector('.bx-settings-label');
+            if (!reason || !$label) {
+                return;
+            }
+
+            $label.querySelector('.bx-settings-dialog-note')?.remove();
+            $label.appendChild(CE('div', { class: 'bx-settings-dialog-note' }, unavailableNote(reason)));
+            Array.from($row.children).forEach($child => $child !== $label && $child.remove());
+        });
+    }
+
     private readonly LOG_TAG = 'SettingsNavigationDialog';
 
     $container!: HTMLElement;
@@ -927,7 +946,7 @@ export class SettingsDialog extends NavigationDialog {
         const unavailableReason = pref ? SettingsDialog.unavailableReason(pref) : null;
         const hasControl = !prefDefinition?.unsupported && !unavailableReason;
         let unsupportedNote: string | undefined | (() => HTMLElement) | HTMLElement = unavailableReason
-            ? `⚠️ ${t('unavailable')}: ${unavailableReason}`
+            ? unavailableNote(unavailableReason)
             : prefDefinition?.unsupportedNote || setting.unsupportedNote;
         const experimental = prefDefinition?.experimental || setting.experimental;
 

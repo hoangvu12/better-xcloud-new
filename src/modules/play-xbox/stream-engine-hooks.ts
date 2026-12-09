@@ -4,7 +4,7 @@ import { BxExposed } from "@utils/bx-exposed";
 import { getGlobalPref, getStreamPref } from "@utils/pref-utils";
 import { GlobalPref, StreamPref } from "@/enums/pref-keys";
 import type { AppState } from "./app-state";
-import type { HookRegistry } from "./hook-registry";
+import type { HookRegistry, ReportHookFailure } from "./hook-registry";
 import { pageKindOf, productIdOf } from "./page-kind";
 import {
     capReportedDecodeTime,
@@ -44,7 +44,7 @@ function isFortniteStream() {
     return pageKindOf(window.location.pathname) === 'stream' && productIdOf(window.location.pathname)?.toUpperCase() === FORTNITE_PRODUCT_ID;
 }
 
-function patchOnce<T extends object>(name: string, patch: (target: T) => void) {
+function patchOnce<T extends object>(name: string, fail: ReportHookFailure, patch: (target: T) => void) {
     const patched = new WeakSet<T>();
     return (target: T | null | undefined) => {
         if (!target || patched.has(target)) {
@@ -57,12 +57,13 @@ function patchOnce<T extends object>(name: string, patch: (target: T) => void) {
             BxLogger.notice(name, 'patched', target);
         } catch (e) {
             BxLogger.error(name, 'failed', e);
+            fail(e);
         }
     };
 }
 
-function onEachGameStream(appState: AppState, name: string, patch: (gameStream: EngineGameStream) => void) {
-    const patchGameStream = patchOnce(name, patch);
+function onEachGameStream(appState: AppState, name: string, fail: ReportHookFailure, patch: (gameStream: EngineGameStream) => void) {
+    const patchGameStream = patchOnce(name, fail, patch);
     appState.subscribe('gameStream', gameStream => patchGameStream(gameStream as unknown as EngineGameStream | undefined));
 }
 
@@ -70,8 +71,8 @@ function currentSession(appState: AppState) {
     return (appState.get('gameStream') as unknown as EngineGameStream | undefined)?.session;
 }
 
-function onEachStreamSession(appState: AppState, name: string, patch: (session: EngineSession) => void) {
-    const patchSession = patchOnce(name, patch);
+function onEachStreamSession(appState: AppState, name: string, fail: ReportHookFailure, patch: (session: EngineSession) => void) {
+    const patchSession = patchOnce(name, fail, patch);
     BxEventBus.Stream.on('state.playing', () => patchSession(currentSession(appState)));
 }
 
@@ -86,21 +87,22 @@ function reconnectGamepadsAround(change: () => void) {
     gamepads.forEach(gamepad => window.dispatchEvent(new GamepadEvent('gamepadconnected', { gamepad })));
 }
 
-function installLocalCoOp(appState: AppState) {
+function installLocalCoOp(appState: AppState, fail: ReportHookFailure) {
     const toggle = (enabled: boolean) => {
         const sink = currentSession(appState)?.sourceManagedInputSink;
         if (!sink) {
             BxLogger.notice('local-co-op', 'no stream input sink to toggle');
-            return;
+            return false;
         }
 
         reconnectGamepadsAround(() => setLocalCoOp(sink, enabled));
         BxLogger.notice('local-co-op', enabled ? 'enabled' : 'disabled');
+        return true;
     };
 
     BxExposed.toggleLocalCoOp = toggle;
     BxEventBus.Stream.on('state.playing', () => {
-        getStreamPref(StreamPref.LOCAL_CO_OP_ENABLED) && toggle(true);
+        getStreamPref(StreamPref.LOCAL_CO_OP_ENABLED) && !toggle(true) && fail('no stream input sink');
     });
 }
 
@@ -110,9 +112,9 @@ function installFortniteConsole() {
     }
 }
 
-function installResolutionDropPrevention(appState: AppState) {
+function installResolutionDropPrevention(appState: AppState, fail: ReportHookFailure) {
     if (getGlobalPref(GlobalPref.STREAM_PREVENT_RESOLUTION_DROPS)) {
-        onEachStreamSession(appState, 'prevent-resolution-drops', session => {
+        onEachStreamSession(appState, 'prevent-resolution-drops', fail, session => {
             if (!session.stream) {
                 throw new Error('stream session has no stream');
             }
@@ -123,14 +125,14 @@ function installResolutionDropPrevention(appState: AppState) {
 }
 
 export function registerStreamEngineHooks(hooks: HookRegistry, appState: AppState) {
-    hooks.register('gamepad-disconnected-screen', ['gamepad-disconnected-screen'], () => onEachGameStream(appState, 'gamepad-disconnected-screen', gameStream => suppressGamepadDisconnectedScreen(gameStream.inputModality)));
-    hooks.register('no-pause-on-blur', ['no-pause-on-blur'], () => onEachGameStream(appState, 'no-pause-on-blur', gameStream => ignoreBlurPause(gameStream.playbackManager)));
+    hooks.register('gamepad-disconnected-screen', ['gamepad-disconnected-screen'], fail => onEachGameStream(appState, 'gamepad-disconnected-screen', fail, gameStream => suppressGamepadDisconnectedScreen(gameStream.inputModality)));
+    hooks.register('no-pause-on-blur', ['no-pause-on-blur'], fail => onEachGameStream(appState, 'no-pause-on-blur', fail, gameStream => ignoreBlurPause(gameStream.playbackManager)));
     hooks.register('stream-hud', ['stream-hud'], showStreamHud);
-    hooks.register('prevent-resolution-drops', [GlobalPref.STREAM_PREVENT_RESOLUTION_DROPS], () => installResolutionDropPrevention(appState));
-    hooks.register('local-co-op', [StreamPref.LOCAL_CO_OP_ENABLED], () => installLocalCoOp(appState));
+    hooks.register('prevent-resolution-drops', [GlobalPref.STREAM_PREVENT_RESOLUTION_DROPS], fail => installResolutionDropPrevention(appState, fail));
+    hooks.register('local-co-op', [StreamPref.LOCAL_CO_OP_ENABLED], fail => installLocalCoOp(appState, fail));
     hooks.register('fortnite-console', [GlobalPref.GAME_FORTNITE_FORCE_CONSOLE], installFortniteConsole);
-    hooks.register('remote-play-keep-alive', ['remote-play-keep-alive'], () => onEachStreamSession(appState, 'remote-play-keep-alive', session => keepAliveWhenIdle(session, isRemotePlayStream)));
-    hooks.register('remote-play-redirect', ['remote-play-redirect'], () => onEachGameStream(appState, 'remote-play-redirect', gameStream => {
+    hooks.register('remote-play-keep-alive', ['remote-play-keep-alive'], fail => onEachStreamSession(appState, 'remote-play-keep-alive', fail, session => keepAliveWhenIdle(session, isRemotePlayStream)));
+    hooks.register('remote-play-redirect', ['remote-play-redirect'], fail => onEachGameStream(appState, 'remote-play-redirect', fail, gameStream => {
         if (!gameStream.navigationManager) {
             throw new Error('game stream has no navigationManager');
         }

@@ -5,6 +5,7 @@ import { BxLogger } from "@utils/bx-logger";
 import { getGlobalPref } from "@utils/pref-utils";
 import type { TouchLayout } from "@utils/touch-layouts";
 import type { AppState } from "./app-state";
+import type { ReportHookFailure } from "./hook-registry";
 import { seedDefaultOpacity, showTouchLayout, touchTitleInfo, watchCloudConnect, watchTitleDefaultLayout, type TouchGameStream } from "./touch-input";
 
 const TAK_SETTINGS = 'takSettings';
@@ -41,7 +42,7 @@ function editTitleInfo(original: XcloudTitleInfo): XcloudTitleInfo {
     return titleInfo;
 }
 
-function takeOverTouch(gameStream: TouchGameStream) {
+function takeOverTouch(gameStream: TouchGameStream, fail: ReportHookFailure) {
     let toasted: TouchLayout | null = null;
     watchCloudConnect(gameStream, original => {
         toasted = null;
@@ -49,6 +50,7 @@ function takeOverTouch(gameStream: TouchGameStream) {
             return editTitleInfo(original);
         } catch (e) {
             BxLogger.error('touch', 'title info edit failed, using the site title info', describeError(e));
+            fail(e);
             return original;
         }
     });
@@ -65,12 +67,12 @@ function takeOverTouch(gameStream: TouchGameStream) {
     });
 }
 
-export function installTouch(appState: AppState) {
+export function installTouch(appState: AppState, fail: ReportHookFailure) {
     const watched = new WeakSet<object>();
     appState.subscribe('gameStream', gameStream => {
         if (gameStream && !watched.has(gameStream)) {
             watched.add(gameStream);
-            takeOverTouch(gameStream as unknown as TouchGameStream);
+            takeOverTouch(gameStream as unknown as TouchGameStream, fail);
         }
     });
 

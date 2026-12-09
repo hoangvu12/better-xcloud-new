@@ -461,7 +461,10 @@ export function startPlayXbox() {
     const appState = new AppState();
     exposeAppState(appState);
 
-    const hooks = new HookRegistry();
+    const hooks = new HookRegistry(status => {
+        BxLogger.error('hook', 'failed', status.name, status.reason);
+        SettingsDialog.showUnavailable();
+    });
     hooks.register('site-version', ['site-version'], readSiteVersion);
     hooks.register('router', ['page-kind'], () => attachRouter(appState));
     hooks.register('app-state', ['app-state'], () => attachRuntimeEnvironment(appState));
@@ -476,7 +479,7 @@ export function startPlayXbox() {
     hooks.register('remote-play', [GlobalPref.REMOTE_PLAY_STREAM_RESOLUTION, GlobalPref.REMOTE_PLAY_PREFER_IPV6], installRemotePlay);
     hooks.register('touch-layout-list', [GlobalPref.TOUCH_CONTROLLER_MODE], async () => { await touchLayoutIds; });
     registerBrowseUi(hooks, appState, touchLayoutIds);
-    hooks.register('touch', [GlobalPref.TOUCH_CONTROLLER_MODE, GlobalPref.TOUCH_CONTROLLER_AUTO_OFF, GlobalPref.TOUCH_CONTROLLER_DEFAULT_OPACITY, GlobalPref.TOUCH_CONTROLLER_STYLE_STANDARD, GlobalPref.TOUCH_CONTROLLER_STYLE_CUSTOM], () => installTouch(appState));
+    hooks.register('touch', [GlobalPref.TOUCH_CONTROLLER_MODE, GlobalPref.TOUCH_CONTROLLER_AUTO_OFF, GlobalPref.TOUCH_CONTROLLER_DEFAULT_OPACITY, GlobalPref.TOUCH_CONTROLLER_STYLE_STANDARD, GlobalPref.TOUCH_CONTROLLER_STYLE_CUSTOM], fail => installTouch(appState, fail));
     hooks.register('settings-entry', ['settings-entry'], injectSettingsEntry);
     hooks.register('stream-video', STREAM_VIDEO_PREFS, installStreamVideo);
     hooks.register('splash-video', [GlobalPref.UI_SKIP_SPLASH_VIDEO], installSplashSkip);
@@ -498,11 +501,7 @@ export function startPlayXbox() {
 
     hooks.attachAll().then(statuses => {
         for (const status of statuses) {
-            if (status.state === 'attached') {
-                BxLogger.notice('hook', 'attached', status.name);
-            } else {
-                BxLogger.error('hook', 'failed', status.name, status.reason);
-            }
+            status.state === 'attached' && BxLogger.notice('hook', 'attached', status.name);
         }
     });
 }

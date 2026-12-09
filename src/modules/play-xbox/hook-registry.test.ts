@@ -39,4 +39,34 @@ describe("HookRegistry", () => {
         expect(registry.unavailableReason('deep-link')).toBe('router: router not found');
         expect(registry.unavailableReason('site-version')).toBeNull();
     });
+
+    test("a hook that fails after attaching makes its features unavailable with the reason and reports it", async () => {
+        const reported: object[] = [];
+        const registry = new HookRegistry(status => reported.push(status));
+        let failLater: (error: unknown) => void = () => {};
+        registry.register('prevent-resolution-drops', ['prevent-resolution-drops'], fail => { failLater = fail; });
+        registry.register('stream-hud', ['stream-hud'], () => {});
+
+        expect(await registry.attachAll()).toEqual([
+            { name: 'prevent-resolution-drops', state: 'attached' },
+            { name: 'stream-hud', state: 'attached' },
+        ]);
+        expect(registry.unavailableReason('prevent-resolution-drops')).toBeNull();
+
+        failLater(new Error('stream session has no stream'));
+
+        expect(registry.unavailableReason('prevent-resolution-drops')).toBe('prevent-resolution-drops: stream session has no stream');
+        expect(registry.unavailableReason('stream-hud')).toBeNull();
+        expect(reported).toEqual([{ name: 'prevent-resolution-drops', state: 'failed', reason: 'stream session has no stream' }]);
+    });
+
+    test("attach failures are reported the same way", async () => {
+        const reported: object[] = [];
+        const registry = new HookRegistry(status => reported.push(status));
+        registry.register('router', ['page-kind'], () => { throw new Error('router not found'); });
+
+        await registry.attachAll();
+
+        expect(reported).toEqual([{ name: 'router', state: 'failed', reason: 'router not found' }]);
+    });
 });
