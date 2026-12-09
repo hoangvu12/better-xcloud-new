@@ -13,7 +13,7 @@ type CloudEndpoint = 'play' | 'configuration' | 'ice';
 const SITE_HOST = 'play.xbox.com';
 const CLOUD_ENDPOINTS: Array<[CloudEndpoint, string, RegExp]> = [
     ['play', 'POST', /\/sessions\/cloud\/play$/],
-    ['configuration', 'GET', /\/sessions\/cloud\/[^/]+\/configuration$/],
+    ['configuration', 'GET', /\/sessions\/(?:cloud|home)\/[^/]+\/configuration$/],
     ['ice', 'GET', /\/sessions\/cloud\/[^/]+\/ice$/],
 ];
 

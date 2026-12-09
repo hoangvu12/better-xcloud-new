@@ -143,6 +143,23 @@ describe("configuration response", () => {
         expect(overrides.inputConfiguration).not.toHaveProperty('enableKeyboardInput');
     });
 
+    test("a Remote Play session's configuration keeps gamepad input on the main thread at the set polling interval, with vibration", async () => {
+        const homeConfiguration = { ...CONFIGURATION, url: 'https://uks.core.gssv-play-prodxhome.xboxlive.com/v5/sessions/home/00000000-0000-0000-0000-000000000000/configuration' };
+        const response = await send(homeConfiguration, { pollGamepadsIntervalMs: 8 }).response;
+        const body = JSON.parse(await response.text());
+
+        expect({ ...body, clientStreamingConfigOverrides: undefined }).toEqual({ ...RECORDED, clientStreamingConfigOverrides: undefined });
+        expect(JSON.parse(body.clientStreamingConfigOverrides)).toEqual({
+            ...RECORDED_OVERRIDES,
+            inputConfiguration: {
+                ...RECORDED_OVERRIDES.inputConfiguration,
+                enableVibration: true,
+                offloadGamepadInputToWorker: false,
+                pollGamepadsIntervalMs: 8,
+            },
+        });
+    });
+
     test("a failed configuration request reaches the site untouched", async () => {
         const response = await send({ ...CONFIGURATION, status: 503, responseBody: '{"code":"Unavailable"}' }, { mic: true }).response;
 
