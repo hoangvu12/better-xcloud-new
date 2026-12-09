@@ -17,7 +17,6 @@ export class VideoPlayer extends BaseStreamPlayer {
     init(): void {
         super.init();
 
-        // Setup SVG filters
         const xmlns = 'http://www.w3.org/2000/svg';
         const $svg = this.$svg = CE('svg', {
                 id: 'bx-video-filters',
