@@ -15,13 +15,20 @@ import { NativeMkbMode } from "@/enums/pref-values";
 import { GamePassCloudGallery } from "@/enums/game-pass-gallery";
 import { blockingFetch, blockingSendBeacon, blockList, blockXhr } from "./request-blocking";
 import { siglFetch } from "./catalog-lists";
+import { STATES } from "@utils/global";
+import { BxEventBus } from "@utils/bx-event-bus";
+import { AppState, type AppObjects, type DataRouter, type RuntimeEnvironment } from "./app-state";
+import { findRuntimeEnvironment } from "./react-internals";
 
-const ROUTER_TIMEOUT_AFTER_LOAD_MS = 10_000;
+const TIMEOUT_AFTER_LOAD_MS = 10_000;
+const HYDRATION_POLL_MS = 100;
+const APP_OBJECTS: Array<keyof AppObjects> = ['router', 'queryClient', 'settings', 'gameStream', 'streamSession', 'inputChannel', 'peerConnection', 'xboxTitleId', 'titleInfo'];
 
-type DataRouter = {
-    state: { location: { pathname: string } },
-    subscribe(listener: (state: DataRouter['state']) => void): () => void,
-};
+function rejectAfterLoad(reject: (reason: Error) => void, message: string) {
+    window.addEventListener('load', () => {
+        window.setTimeout(() => reject(new Error(`${message} ${TIMEOUT_AFTER_LOAD_MS} ms after load`)), TIMEOUT_AFTER_LOAD_MS);
+    }, { once: true });
+}
 
 function domContentLoaded(): Promise<void> {
     if (document.readyState !== 'loading') {
@@ -61,14 +68,28 @@ function captureDataRouter(): Promise<DataRouter> {
             },
         });
 
-        window.addEventListener('load', () => {
-            window.setTimeout(() => reject(new Error(`window.${KEY} not set ${ROUTER_TIMEOUT_AFTER_LOAD_MS} ms after load`)), ROUTER_TIMEOUT_AFTER_LOAD_MS);
-        }, { once: true });
+        rejectAfterLoad(reject, `window.${KEY} not set`);
     });
 }
 
-async function trackPageKind() {
-    const router = await captureDataRouter();
+function hydratedRuntimeEnvironment(): Promise<RuntimeEnvironment> {
+    return new Promise((resolve, reject) => {
+        const poll = window.setInterval(() => {
+            const environment = findRuntimeEnvironment(document.documentElement);
+            if (environment) {
+                window.clearInterval(poll);
+                resolve(environment);
+            }
+        }, HYDRATION_POLL_MS);
+
+        rejectAfterLoad(error => {
+            window.clearInterval(poll);
+            reject(error);
+        }, 'runtime environment not found in the React tree');
+    });
+}
+
+function trackPageKind(router: DataRouter) {
     let lastPathname: string | null = null;
     const onState = ({ location: { pathname } }: DataRouter['state']) => {
         if (pathname !== lastPathname) {
@@ -79,6 +100,33 @@ async function trackPageKind() {
 
     onState(router.state);
     router.subscribe(onState);
+}
+
+async function attachRouter(appState: AppState) {
+    const router = await captureDataRouter();
+    appState.attach({ router });
+    trackPageKind(router);
+}
+
+async function attachRuntimeEnvironment(appState: AppState) {
+    appState.attach({ environment: await hydratedRuntimeEnvironment() });
+}
+
+function exposeAppState(appState: AppState) {
+    window.BX_EXPOSED.appState = appState;
+    for (const name of APP_OBJECTS) {
+        appState.subscribe(name, (value, previous) => {
+            BxLogger.notice('app-state', name, value === undefined ? 'gone' : previous === undefined ? 'resolved' : 'changed', value);
+        });
+    }
+
+    appState.subscribe('inputChannel', inputChannel => window.BX_EXPOSED.inputChannel = inputChannel);
+    appState.subscribe('streamSession', streamSession => window.BX_EXPOSED.streamSession = streamSession);
+    appState.subscribe('titleInfo', titleInfo => STATES.currentStream.titleInfo = titleInfo);
+    appState.subscribe('xboxTitleId', xboxTitleId => {
+        STATES.currentStream.xboxTitleId = xboxTitleId;
+        BxEventBus.Stream.emit('xboxTitleId.changed', { id: xboxTitleId ?? -1 });
+    });
 }
 
 function installRecorder() {
@@ -140,10 +188,13 @@ export function startPlayXbox() {
     }
 
     window.BX_EXPOSED = BxExposed;
+    const appState = new AppState();
+    exposeAppState(appState);
 
     const hooks = new HookRegistry();
     hooks.register('site-version', ['site-version'], readSiteVersion);
-    hooks.register('router', ['page-kind'], trackPageKind);
+    hooks.register('router', ['page-kind'], () => attachRouter(appState));
+    hooks.register('app-state', ['app-state'], () => attachRuntimeEnvironment(appState));
     hooks.register('recorder', ['debug-export'], installRecorder);
     hooks.register('request-blocking', [GlobalPref.BLOCK_TRACKING, GlobalPref.BLOCK_FEATURES], installRequestBlocking);
     const touchLayoutIds = fetchTouchLayoutIds();

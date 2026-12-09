@@ -1,0 +1,157 @@
+import { productIdOf } from "./page-kind";
+
+export type DataRouter = {
+    state: { location: { pathname: string } },
+    subscribe(listener: (state: DataRouter['state']) => void): () => void,
+    navigate(to: string): Promise<void> | void,
+};
+
+type QueryClient = {
+    getQueryData(queryKey: unknown[]): unknown,
+    getQueryCache(): {
+        getAll(): Array<{ queryKey: unknown[], state: { data: unknown } }>,
+        subscribe(listener: () => void): () => void,
+    },
+};
+
+type WebRtcStream = {
+    peerConnection: RTCPeerConnection | null,
+    inputChannel: XcloudInputChannel | null,
+};
+
+type StreamSession = {
+    stream: WebRtcStream | null,
+    updateInputConfigurationAsync(inputConfiguration: object): Promise<void>,
+};
+
+type SettingsSystem = {
+    queries: Record<string, { getOptions(): { queryKey: unknown[] } }>,
+    mutations: Record<string, { execute(args: { settingValue: unknown }): Promise<unknown> }>,
+};
+
+type GameStream = EventTarget & {
+    session: StreamSession | null | undefined,
+    xboxTitleId: number | undefined,
+};
+
+export type RuntimeEnvironment = {
+    systems: { settings: SettingsSystem },
+    queryClient: QueryClient,
+};
+
+export type AppObjects = {
+    router: DataRouter,
+    queryClient: QueryClient,
+    settings: SettingsSystem,
+    gameStream: GameStream,
+    streamSession: StreamSession,
+    inputChannel: XcloudInputChannel,
+    peerConnection: RTCPeerConnection,
+    xboxTitleId: number,
+    titleInfo: XcloudTitleInfo,
+};
+
+type Sources = Partial<{ router: DataRouter, environment: RuntimeEnvironment }>;
+type Listener<K extends keyof AppObjects> = (value: AppObjects[K] | undefined, previous: AppObjects[K] | undefined) => void;
+
+const GAME_STREAM_INSTANCE = ['system', 'game-stream', 'instance'];
+const XBOX_TITLE_ID_CHANGED = 'xboxTitleIdChanged';
+
+function isTitleInfoQueryFor(productId: string, queryKey: unknown[]): boolean {
+    if (queryKey.at(-3) !== 'play' || queryKey.at(-2) !== 'titleInfo') {
+        return false;
+    }
+
+    const [id] = queryKey.at(-1) as [string];
+    return id.toUpperCase() === productId.toUpperCase();
+}
+
+function findTitleInfo(queryClient: QueryClient, productId: string): XcloudTitleInfo | undefined {
+    const query = queryClient.getQueryCache().getAll().find(({ queryKey, state }) => state.data && isTitleInfoQueryFor(productId, queryKey));
+    return query?.state.data as XcloudTitleInfo | undefined;
+}
+
+function resolve({ router, environment }: Sources): Partial<AppObjects> {
+    const queryClient = environment?.queryClient;
+    const gameStream = (queryClient?.getQueryData(GAME_STREAM_INSTANCE) ?? undefined) as GameStream | undefined;
+    const streamSession = gameStream?.session ?? undefined;
+    const stream = streamSession?.stream;
+    const productId = router && productIdOf(router.state.location.pathname);
+
+    return {
+        router,
+        queryClient,
+        settings: environment?.systems.settings,
+        gameStream,
+        streamSession,
+        inputChannel: stream?.inputChannel ?? undefined,
+        peerConnection: stream?.peerConnection ?? undefined,
+        xboxTitleId: gameStream?.xboxTitleId,
+        titleInfo: queryClient && productId ? findTitleInfo(queryClient, productId) : undefined,
+    };
+}
+
+export class AppState {
+    #sources: Sources = {};
+    #values: Partial<AppObjects> = {};
+    #listeners = new Map<keyof AppObjects, Set<Listener<any>>>();
+    #notifying = false;
+    #stale = false;
+
+    constructor() {
+        this.subscribe('gameStream', (gameStream, previous) => {
+            previous?.removeEventListener(XBOX_TITLE_ID_CHANGED, this.refresh);
+            gameStream?.addEventListener(XBOX_TITLE_ID_CHANGED, this.refresh);
+        });
+    }
+
+    get<K extends keyof AppObjects>(name: K): AppObjects[K] | undefined {
+        return this.#values[name];
+    }
+
+    subscribe<K extends keyof AppObjects>(name: K, listener: Listener<K>): () => void {
+        const listeners = this.#listeners.get(name) ?? new Set();
+        this.#listeners.set(name, listeners.add(listener));
+        const value = this.#values[name];
+        value !== undefined && listener(value, undefined);
+        return () => listeners.delete(listener);
+    }
+
+    attach(sources: Sources) {
+        this.#sources = { ...this.#sources, ...sources };
+        sources.router?.subscribe(this.refresh);
+        sources.environment?.queryClient.getQueryCache().subscribe(this.refresh);
+        this.refresh();
+    }
+
+    refresh = () => {
+        if (this.#notifying) {
+            this.#stale = true;
+            return;
+        }
+
+        this.#notifying = true;
+        try {
+            do {
+                this.#stale = false;
+                const previous = this.#values;
+                const values = this.#values = resolve(this.#sources);
+                for (const name of Object.keys(values) as Array<keyof AppObjects>) {
+                    if (values[name] !== previous[name]) {
+                        this.#listeners.get(name)?.forEach(listener => this.#notify(name, listener, values[name], previous[name]));
+                    }
+                }
+            } while (this.#stale);
+        } finally {
+            this.#notifying = false;
+        }
+    };
+
+    #notify<K extends keyof AppObjects>(name: K, listener: Listener<K>, value: AppObjects[K] | undefined, previous: AppObjects[K] | undefined) {
+        try {
+            listener(value, previous);
+        } catch (e) {
+            console.error('[BxC] app-state //', name, 'listener failed', e);
+        }
+    }
+}

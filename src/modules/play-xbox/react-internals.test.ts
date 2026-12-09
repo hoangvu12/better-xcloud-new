@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { findAncestorProp, isHydrationCommitted } from "./react-internals";
+import { findAncestorProp, findRuntimeEnvironment, isHydrationCommitted } from "./react-internals";
 
 function hydrationRootContainer(isDehydrated: boolean) {
     const hostRoot: any = { memoizedState: { element: null, isDehydrated: true } };
@@ -36,5 +36,35 @@ describe("findAncestorProp", () => {
 
     test("is undefined for a node React doesn't own", () => {
         expect(findAncestorProp({}, 'isFullySignedIn')).toBeUndefined();
+    });
+});
+
+describe("findRuntimeEnvironment", () => {
+    const env = { systems: { settings: {}, gameStream: {} }, queryClient: { getQueryCache() {} } };
+
+    function hydratedRootContainer(committedChild: object | null) {
+        const hostRoot: any = { memoizedState: { element: null, isDehydrated: true }, child: null };
+        hostRoot.stateNode = { current: { memoizedState: { element: null, isDehydrated: false }, child: committedChild } };
+        return { '__reactContainer$k3x9': hostRoot };
+    }
+
+    const router = { memoizedProps: { getContext() {} }, child: null };
+    const runtimeEnvironmentProvider = { memoizedProps: { env, children: {} }, child: router };
+    const contextProvider = { memoizedProps: { value: {}, children: {} }, child: runtimeEnvironmentProvider };
+    const strictMode = { memoizedProps: { children: {} }, child: contextProvider };
+
+    test("finds the env prop of the root providers once hydration has committed", () => {
+        expect<unknown>(findRuntimeEnvironment(hydratedRootContainer(strictMode))).toBe(env);
+    });
+
+    test("is undefined while the hydration render has not committed", () => {
+        const hostRoot: any = { memoizedState: { element: null, isDehydrated: true }, child: null, alternate: { child: strictMode } };
+        hostRoot.stateNode = { current: hostRoot };
+        expect(findRuntimeEnvironment({ '__reactContainer$k3x9': hostRoot })).toBeUndefined();
+    });
+
+    test("ignores env props that are not a runtime environment", () => {
+        const lookalike = { memoizedProps: { env: 'production', children: {} }, child: null };
+        expect(findRuntimeEnvironment(hydratedRootContainer({ memoizedProps: { children: {} }, child: lookalike }))).toBeUndefined();
     });
 });
