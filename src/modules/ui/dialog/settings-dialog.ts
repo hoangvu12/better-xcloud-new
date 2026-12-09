@@ -226,7 +226,7 @@ export class SettingsDialog extends NavigationDialog {
             GlobalPref.GAME_FORTNITE_FORCE_CONSOLE,
             GlobalPref.STREAM_COMBINE_SOURCES,
         ],
-    }, {
+    }, window.location.hostname === 'play.xbox.com' && {
         requiredVariants: 'full',
         group: 'remote-play',
         label: t('remote-play'),
