@@ -1,7 +1,7 @@
 const HOME_PATH = '/';
 export const FORTNITE_PRODUCT_ID = 'BT5P2X999VH2';
 
-const STREAM_HUD_TOGGLE = '[data-testid=stream-quick-actions-toggle]';
+export const STREAM_HUD_TOGGLE = 'button[data-testid=stream-quick-actions-toggle]';
 const BLUR_PAUSE_REASON = 'Renderer.FocusState:FocusChanged';
 const IDLE_WARNING_REASON = 'WarningForBeingIdle';
 const MAX_REPORTED_DECODE_MS = 10;

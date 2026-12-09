@@ -10,11 +10,11 @@ import { SettingsDialog } from "@/modules/ui/dialog/settings-dialog";
 import { homeUrl } from "@/modules/ui/ui";
 import type { MicrophoneState } from "@/modules/shortcuts/microphone-shortcut";
 import type { AppState } from "./app-state";
+import { STREAM_HUD_TOGGLE } from "./stream-engine";
 
 const HUD_GUIDE_BUTTON = 'NexusId';
 const HUD_BUTTONS = 'div[aria-hidden]';
 const HUD_STREAM_MENU_BUTTON = 'button[aria-expanded]';
-const HUD_TOGGLE = 'button[data-testid=stream-quick-actions-toggle]';
 const STREAM_MENU = '[role=menubar]';
 const DIALOG_STACK = 'popup-dialog';
 const NO_DIALOG = '/dialog';
@@ -78,7 +78,7 @@ function showStreamMenu() {
         }
     });
     expanded.observe(hud.$container, { attributes: true, attributeFilter: ['aria-hidden'] });
-    document.querySelector<HTMLElement>(HUD_TOGGLE)!.click();
+    document.querySelector<HTMLElement>(STREAM_HUD_TOGGLE)!.click();
 }
 
 export function installStreamUi(appState: AppState) {

@@ -1,27 +1,14 @@
 import { CE } from "@utils/html";
-import { getPreferredServerRegion } from "@utils/region";
-import { t } from "@utils/translation";
 import { STATES } from "@utils/global";
 import { GlobalPref } from "@/enums/pref-keys";
 import { getGlobalPref } from "@/utils/pref-utils";
 import { compressCss } from "@macros/build" with { type: "macro" };
 import { LoadingScreenRocket } from "@/enums/pref-values";
+import { WaitTimeBox } from "./wait-time-box";
 
 export class LoadingScreen {
     private static $bgStyle: HTMLElement;
-    private static $waitTimeBox: HTMLElement;
-
-    private static waitTimeInterval?: number | null = null;
-    private static orgWebTitle: string;
-
-    private static secondsToString(seconds: number) {
-        const m = Math.floor(seconds / 60);
-        const s = Math.floor(seconds % 60);
-
-        const mDisplay = m > 0 ? `${m}m`: '';
-        const sDisplay = `${s}s`.padStart(s >=0 ? 3 : 4, '0');
-        return mDisplay + sDisplay;
-    }
+    private static waitTimeBox = new WaitTimeBox();
 
     static setup() {
         const titleInfo = STATES.currentStream.titleInfo;
@@ -100,58 +87,17 @@ export class LoadingScreen {
             LoadingScreen.hideRocket();
         }
 
-        let secondsLeft = waitTime;
-        let $countDown;
-        let $estimated;
-
-        LoadingScreen.orgWebTitle = document.title;
-
         const endDate = new Date();
         const timeZoneOffsetSeconds = endDate.getTimezoneOffset() * 60;
         endDate.setSeconds(endDate.getSeconds() + waitTime - timeZoneOffsetSeconds);
 
         let endDateStr = endDate.toISOString().slice(0, 19);
         endDateStr = endDateStr.substring(0, 10) + ' ' + endDateStr.substring(11, 19);
-        endDateStr += ` (${LoadingScreen.secondsToString(waitTime)})`;
-
-        let $waitTimeBox = LoadingScreen.$waitTimeBox;
-        if (!$waitTimeBox) {
-            $waitTimeBox = CE('div', { class: 'bx-wait-time-box' },
-                CE('label', false, t('server')),
-                CE('span', false, getPreferredServerRegion()),
-                CE('label', false, t('wait-time-estimated')),
-                $estimated = CE('span', {}),
-                CE('label', false, t('wait-time-countdown')),
-                $countDown = CE('span', {}),
-            );
-
-            document.documentElement.appendChild($waitTimeBox);
-            LoadingScreen.$waitTimeBox = $waitTimeBox;
-        } else {
-            $waitTimeBox.classList.remove('bx-gone');
-            $estimated = $waitTimeBox.querySelector('.bx-wait-time-estimated')!;
-            $countDown = $waitTimeBox.querySelector('.bx-wait-time-countdown')!;
-        }
-
-        $estimated.textContent = endDateStr;
-        $countDown.textContent = LoadingScreen.secondsToString(secondsLeft);
-        document.title = `[${$countDown.textContent}] ${LoadingScreen.orgWebTitle}`;
-
-        LoadingScreen.waitTimeInterval = window.setInterval(() => {
-            secondsLeft--;
-            $countDown.textContent = LoadingScreen.secondsToString(secondsLeft);
-            document.title = `[${$countDown.textContent}] ${LoadingScreen.orgWebTitle}`;
-
-            if (secondsLeft <= 0) {
-                LoadingScreen.waitTimeInterval && clearInterval(LoadingScreen.waitTimeInterval);
-                LoadingScreen.waitTimeInterval = null;
-            }
-        }, 1000);
+        LoadingScreen.waitTimeBox.show(waitTime, endDateStr);
     }
 
     static hide() {
-        LoadingScreen.orgWebTitle && (document.title = LoadingScreen.orgWebTitle);
-        LoadingScreen.$waitTimeBox && LoadingScreen.$waitTimeBox.classList.add('bx-gone');
+        LoadingScreen.waitTimeBox.hide();
 
         if (getGlobalPref(GlobalPref.LOADING_SCREEN_GAME_ART) && LoadingScreen.$bgStyle) {
             const $rocketBg = document.querySelector('#game-stream rect[width="800"]');
@@ -176,8 +122,6 @@ export class LoadingScreen {
     static reset() {
         LoadingScreen.$bgStyle && (LoadingScreen.$bgStyle.textContent = '');
 
-        LoadingScreen.$waitTimeBox && LoadingScreen.$waitTimeBox.classList.add('bx-gone');
-        LoadingScreen.waitTimeInterval && clearInterval(LoadingScreen.waitTimeInterval);
-        LoadingScreen.waitTimeInterval = null;
+        LoadingScreen.waitTimeBox.hide();
     }
 }

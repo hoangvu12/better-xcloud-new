@@ -7,6 +7,7 @@ import type { TouchLayout } from "@utils/touch-layouts";
 import type { AppState } from "./app-state";
 import type { ReportHookFailure } from "./hook-registry";
 import { seedDefaultOpacity, showTouchLayout, touchTitleInfo, watchCloudConnect, watchTitleDefaultLayout, type TouchGameStream } from "./touch-input";
+import { onEachGameStream } from "./stream-engine-hooks";
 
 const TAK_SETTINGS = 'takSettings';
 const FULL_OPACITY = 1;
@@ -70,13 +71,7 @@ function takeOverTouch(gameStream: TouchGameStream, fail: ReportHookFailure) {
 }
 
 export function installTouch(appState: AppState, fail: ReportHookFailure) {
-    const watched = new WeakSet<object>();
-    appState.subscribe('gameStream', gameStream => {
-        if (gameStream && !watched.has(gameStream)) {
-            watched.add(gameStream);
-            takeOverTouch(gameStream as unknown as TouchGameStream, fail);
-        }
-    });
+    onEachGameStream(appState, 'touch', fail, gameStream => takeOverTouch(gameStream, fail));
 
     BxEventBus.Stream.on('state.stopped', () => {
         TouchController.disable();

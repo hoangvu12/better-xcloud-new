@@ -246,7 +246,7 @@ describe("AppState", () => {
         const first = new GameStream();
         const second = new GameStream();
         appState.subscribe('gameStream', gameStream => {
-            gameStream === first && environment.queryClient.setQueryData(GAME_STREAM_INSTANCE, second);
+            Object.is(gameStream, first) && environment.queryClient.setQueryData(GAME_STREAM_INSTANCE, second);
         });
         const gameStreams = recorder<unknown>();
         appState.subscribe('gameStream', gameStreams.listener);

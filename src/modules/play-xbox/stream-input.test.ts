@@ -47,31 +47,31 @@ describe("watchInputFocus", () => {
 describe("applyNativeMkbMode", () => {
     test("adds native keyboard and mouse to a custom-listed controller-only game", () => {
         const forza = titleInfo('9NBLGGH4R315', ['Controller']);
-        applyNativeMkbMode(forza, NativeMkbMode.DEFAULT, ['9NBLGGH4R315']);
+        applyNativeMkbMode(forza, { mode: NativeMkbMode.DEFAULT, forcedGames: ['9NBLGGH4R315'] });
         expect(forza.details.supportedInputTypes).toEqual(['Controller', 'MKB']);
     });
 
     test("leaves an unlisted game as the site reports it", () => {
         const forza = titleInfo('9NBLGGH4R315', ['Controller']);
-        applyNativeMkbMode(forza, NativeMkbMode.DEFAULT, ['9PP5G1F0C2B6']);
+        applyNativeMkbMode(forza, { mode: NativeMkbMode.DEFAULT, forcedGames: ['9PP5G1F0C2B6'] });
         expect(forza.details.supportedInputTypes).toEqual(['Controller']);
     });
 
     test("keeps a game that supports keyboard and mouse natively unchanged", () => {
         const halo = titleInfo('9PP5G1F0C2B6', ['Controller', 'MKB']);
-        applyNativeMkbMode(halo, NativeMkbMode.DEFAULT, ['9PP5G1F0C2B6']);
+        applyNativeMkbMode(halo, { mode: NativeMkbMode.DEFAULT, forcedGames: ['9PP5G1F0C2B6'] });
         expect(halo.details.supportedInputTypes).toEqual(['Controller', 'MKB']);
     });
 
     test("removes native keyboard and mouse when the mode is off", () => {
         const halo = titleInfo('9PP5G1F0C2B6', ['Controller', 'MKB']);
-        applyNativeMkbMode(halo, NativeMkbMode.OFF, ['9PP5G1F0C2B6']);
+        applyNativeMkbMode(halo, { mode: NativeMkbMode.OFF, forcedGames: ['9PP5G1F0C2B6'] });
         expect(halo.details.supportedInputTypes).toEqual(['Controller']);
     });
 
     test("adds native keyboard and mouse to every game when the mode is on", () => {
         const forza = titleInfo('9NBLGGH4R315', ['Controller']);
-        applyNativeMkbMode(forza, NativeMkbMode.ON, []);
+        applyNativeMkbMode(forza, { mode: NativeMkbMode.ON, forcedGames: [] });
         expect(forza.details.supportedInputTypes).toEqual(['Controller', 'MKB']);
     });
 });

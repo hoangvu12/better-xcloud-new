@@ -124,7 +124,6 @@ export class XcloudInterceptor {
             headers[pair[0]] = pair[1];
         }
 
-        // Force stream's resolution
         if (PREF_STREAM_TARGET_RESOLUTION !== 'auto') {
             const osName = getOsNameFromResolution(PREF_STREAM_TARGET_RESOLUTION);
             headers['x-ms-device-info'] = JSON.stringify(generateMsDeviceInfo(osName, window.location.host));

@@ -3,7 +3,7 @@ import { BxEventBus } from "@utils/bx-event-bus";
 import { BxExposed } from "@utils/bx-exposed";
 import { getGlobalPref, getStreamPref } from "@utils/pref-utils";
 import { GlobalPref, StreamPref } from "@/enums/pref-keys";
-import type { AppState } from "./app-state";
+import type { AppState, GameStream, StreamSession } from "./app-state";
 import type { HookRegistry, ReportHookFailure } from "./hook-registry";
 import { pageKindOf, productIdOf } from "./page-kind";
 import {
@@ -17,23 +17,8 @@ import {
     redirectHomeAfterStream,
     setLocalCoOp,
     suppressGamepadDisconnectedScreen,
-    type KeepAliveSession,
-    type MetadataStream,
-    type PlaybackManager,
-    type SourceManagedInputSink,
 } from "./stream-engine";
 
-type EngineSession = KeepAliveSession & {
-    sourceManagedInputSink: SourceManagedInputSink | null,
-    stream: MetadataStream | null,
-};
-
-type EngineGameStream = {
-    playbackManager: PlaybackManager,
-    inputModality: { tryShowGamepadDisconnectModal(force: boolean): void },
-    navigationManager: object | undefined,
-    session: EngineSession | null | undefined,
-};
 
 function isRemotePlayStream() {
     return pageKindOf(window.location.pathname) === 'remote-play-stream';
@@ -61,18 +46,13 @@ function patchOnce<T extends object>(name: string, fail: ReportHookFailure, patc
     };
 }
 
-function onEachGameStream(appState: AppState, name: string, fail: ReportHookFailure, patch: (gameStream: EngineGameStream) => void) {
-    const patchGameStream = patchOnce(name, fail, patch);
-    appState.subscribe('gameStream', gameStream => patchGameStream(gameStream as unknown as EngineGameStream | undefined));
+export function onEachGameStream(appState: AppState, name: string, fail: ReportHookFailure, patch: (gameStream: GameStream) => void) {
+    appState.subscribe('gameStream', patchOnce(name, fail, patch));
 }
 
-function currentSession(appState: AppState) {
-    return (appState.get('gameStream') as unknown as EngineGameStream | undefined)?.session;
-}
-
-function onEachStreamSession(appState: AppState, name: string, fail: ReportHookFailure, patch: (session: EngineSession) => void) {
+function onEachStreamSession(appState: AppState, name: string, fail: ReportHookFailure, patch: (session: StreamSession) => void) {
     const patchSession = patchOnce(name, fail, patch);
-    BxEventBus.Stream.on('state.playing', () => patchSession(currentSession(appState)));
+    BxEventBus.Stream.on('state.playing', () => patchSession(appState.get('streamSession')));
 }
 
 function showStreamHud() {
@@ -81,7 +61,7 @@ function showStreamHud() {
 
 function installLocalCoOp(appState: AppState, fail: ReportHookFailure) {
     const toggle = (enabled: boolean) => {
-        const sink = currentSession(appState)?.sourceManagedInputSink;
+        const sink = appState.get('streamSession')?.sourceManagedInputSink;
         if (!sink) {
             BxLogger.notice('local-co-op', 'no stream input sink to toggle');
             return false;

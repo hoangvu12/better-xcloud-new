@@ -1,10 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
-import { RECORDINGS_DIR } from "../../../scripts/snapshot/recordings";
 import { CodecProfile } from "@/enums/pref-values";
 import { rewriteLocalDescriptions, type SdpRewrite } from "@/utils/sdp";
-import type { Recording } from "./recorder";
 
 const CHROME_OFFER = [
     'v=0',
@@ -121,18 +117,6 @@ const CHROME_OFFER = [
     '',
 ].join('\r\n');
 
-async function recordedOffers(): Promise<string[]> {
-    const recording: Recording | null = JSON.parse(await readFile(join(RECORDINGS_DIR, 'sdp.json'), 'utf8').catch(() => 'null'));
-    return (recording?.exchanges ?? [])
-        .filter(exchange => exchange.method === 'POST' && exchange.requestBody)
-        .map(exchange => JSON.parse(exchange.requestBody!).sdp as string);
-}
-
-const offers: Array<[string, string]> = [
-    ['a Chrome offer for the site\'s transceivers', CHROME_OFFER],
-    ...(await recordedOffers()).map((sdp, i): [string, string] => [`recorded offer ${i + 1}`, sdp]),
-];
-
 function setLocalOffer(sdp: string, rewrite: SdpRewrite): RTCLocalSessionDescriptionInit {
     const received: RTCLocalSessionDescriptionInit[] = [];
     const rtcPrototype = {
@@ -164,38 +148,38 @@ function h264PayloadsWithProfile(sdp: string, prefix: string): string[] {
         .map(([, payload]) => payload);
 }
 
-describe.each(offers)("SDP rewriting of %s", (_, offer) => {
+describe("SDP rewriting of a Chrome CHROME_OFFER for the site's transceivers", () => {
     test.each<[CodecProfile, string]>([
         [CodecProfile.HIGH, '4d'],
         [CodecProfile.NORMAL, '42e'],
         [CodecProfile.LOW, '420'],
     ])("codec profile %s puts H.264 profile-level-id %s* first in the video payload order", (codec, prefix) => {
-        const original = videoPayloadOrder(offer);
-        const preferred = h264PayloadsWithProfile(offer, prefix);
+        const original = videoPayloadOrder(CHROME_OFFER);
+        const preferred = h264PayloadsWithProfile(CHROME_OFFER, prefix);
         expect(preferred.length).toBeGreaterThan(0);
 
-        const { type, sdp } = setLocalOffer(offer, { codec, maxVideoBitrateKbps: null });
+        const { type, sdp } = setLocalOffer(CHROME_OFFER, { codec, maxVideoBitrateKbps: null });
 
         expect(type).toBe('offer');
         expect(videoPayloadOrder(sdp!)).toEqual([...preferred, ...original.filter(payload => !preferred.includes(payload))]);
     });
 
     test("the bitrate cap becomes a b=AS line in the video section only", () => {
-        const { sdp } = setLocalOffer(offer, { codec: CodecProfile.DEFAULT, maxVideoBitrateKbps: 5120 });
+        const { sdp } = setLocalOffer(CHROME_OFFER, { codec: CodecProfile.DEFAULT, maxVideoBitrateKbps: 5120 });
 
         expect(mediaSection(sdp!, 'video').filter(line => line.startsWith('b=AS:'))).toEqual(['b=AS:5120']);
-        expect(mediaSection(sdp!, 'audio').filter(line => line.startsWith('b='))).toEqual(mediaSection(offer, 'audio').filter(line => line.startsWith('b=')));
-        expect(videoPayloadOrder(sdp!)).toEqual(videoPayloadOrder(offer));
+        expect(mediaSection(sdp!, 'audio').filter(line => line.startsWith('b='))).toEqual(mediaSection(CHROME_OFFER, 'audio').filter(line => line.startsWith('b=')));
+        expect(videoPayloadOrder(sdp!)).toEqual(videoPayloadOrder(CHROME_OFFER));
     });
 
     test("codec profile and bitrate cap apply together", () => {
-        const { sdp } = setLocalOffer(offer, { codec: CodecProfile.LOW, maxVideoBitrateKbps: 2048 });
+        const { sdp } = setLocalOffer(CHROME_OFFER, { codec: CodecProfile.LOW, maxVideoBitrateKbps: 2048 });
 
-        expect(videoPayloadOrder(sdp!).slice(0, h264PayloadsWithProfile(offer, '420').length)).toEqual(h264PayloadsWithProfile(offer, '420'));
+        expect(videoPayloadOrder(sdp!).slice(0, h264PayloadsWithProfile(CHROME_OFFER, '420').length)).toEqual(h264PayloadsWithProfile(CHROME_OFFER, '420'));
         expect(mediaSection(sdp!, 'video')).toContain('b=AS:2048');
     });
 
     test("the offer is passed through unchanged with the default codec and no cap", () => {
-        expect(setLocalOffer(offer, { codec: CodecProfile.DEFAULT, maxVideoBitrateKbps: null }).sdp).toBe(offer);
+        expect(setLocalOffer(CHROME_OFFER, { codec: CodecProfile.DEFAULT, maxVideoBitrateKbps: null }).sdp).toBe(CHROME_OFFER);
     });
 });

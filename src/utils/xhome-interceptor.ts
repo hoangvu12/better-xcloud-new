@@ -146,7 +146,6 @@ export class XhomeInterceptor {
             headers[pair[0]] = pair[1];
         }
 
-        // Patch resolution
         const osName = getOsNameFromResolution(getGlobalPref(GlobalPref.REMOTE_PLAY_STREAM_RESOLUTION));
         headers['x-ms-device-info'] = JSON.stringify(generateMsDeviceInfo(osName, window.location.host));
 

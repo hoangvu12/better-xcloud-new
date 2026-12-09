@@ -1,10 +1,9 @@
 import { BxEvent } from "@utils/bx-event";
 import { STATES } from "@utils/global";
 import { BxLogger } from "@utils/bx-logger";
-import { rewriteLocalDescriptions, type SdpRewrite } from "./sdp";
+import { changesSdp, rewriteLocalDescriptions, type SdpRewrite } from "./sdp";
 import { StreamPlayerManager } from "@/modules/stream-player-manager";
 import { GlobalPref, StreamPref } from "@/enums/pref-keys";
-import { CodecProfile } from "@/enums/pref-values";
 import type { SettingDefinition } from "@/types/setting-definition";
 import { BxEventBus } from "./bx-event-bus";
 import { getGlobalPref, getGlobalPrefDefinition, getStreamPref } from "@/utils/pref-utils";
@@ -105,7 +104,7 @@ export function sdpRewritePrefs(): SdpRewrite {
 
 export function patchRtcPeerConnection() {
     const sdpRewrite = sdpRewritePrefs();
-    if (sdpRewrite.codec !== CodecProfile.DEFAULT || sdpRewrite.maxVideoBitrateKbps) {
+    if (changesSdp(sdpRewrite)) {
         rewriteLocalDescriptions(RTCPeerConnection.prototype, sdpRewrite);
     }
 
