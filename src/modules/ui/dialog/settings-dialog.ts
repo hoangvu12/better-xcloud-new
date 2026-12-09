@@ -140,7 +140,7 @@ export class SettingsDialog extends NavigationDialog {
                     if (AppInterface && AppInterface.updateLatestScript) {
                         opts.onClick = e => AppInterface.updateLatestScript();
                     } else {
-                        opts.url = 'https://github.com/redphx/better-xcloud/releases/latest';
+                        opts.url = 'https://github.com/hoangvu12/better-xcloud-new/releases/latest';
                     }
 
                     topButtons.push(createButton(opts));
@@ -1044,7 +1044,7 @@ export class SettingsDialog extends NavigationDialog {
 
                 label = createButton({
                     label: label,
-                    url: 'https://github.com/redphx/better-xcloud/releases',
+                    url: 'https://github.com/hoangvu12/better-xcloud-new/releases',
                     style: ButtonStyle.NORMAL_CASE | ButtonStyle.FROSTED | ButtonStyle.FOCUSABLE,
                 });
             }
